@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: suchet
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true
+server:
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        name: SUCHET_SESSION
+        http-only: true
+        same-site: lax
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+suchet:
+  demo:
+    enabled: false
+    password: ""
+  admin:
+    password: ""

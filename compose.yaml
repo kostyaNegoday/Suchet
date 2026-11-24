@@ -1,0 +1,52 @@
+name: suchet
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: suchet
+      POSTGRES_USER: suchet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-suchet-local-db}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U suchet -d suchet"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  backend:
+    build: ./backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/suchet
+      SPRING_DATASOURCE_USERNAME: suchet
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-suchet-local-db}
+      SUCHET_DEMO_ENABLED: ${SUCHET_DEMO_ENABLED:-true}
+      SUCHET_DEMO_PASSWORD: ${SUCHET_DEMO_PASSWORD:-Suchet-demo-2026}
+      SUCHET_ADMIN_PASSWORD: ${SUCHET_ADMIN_PASSWORD:-}
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 3s
+      timeout: 3s
+      start_period: 20s
+      retries: 15
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${SUCHET_PORT:-8088}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
