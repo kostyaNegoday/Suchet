@@ -5,12 +5,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 @Service
 @Transactional(readOnly = true)
-class AccessService {
+public class AccessService {
     static final String ROOT_ADMIN = "admin";
 
     private final UserRepository users;
@@ -29,21 +31,50 @@ class AccessService {
         return new Profile(user.username(), user.displayName(), role, role.label(), role.permissions());
     }
 
-    List<BranchView> branches(String username) {
+    List<BranchView> branches(String username, String query, String region, String type) {
         AppUser user = account(username);
         List<Branch> visible = switch (user.role()) {
             case ADMIN -> branches.findAllByOrderByCodeAsc();
             case REGIONAL_MANAGER -> branches.findAllByRegion_CodeOrderByCodeAsc(user.regionCode());
             case STAFF, BRANCH_MANAGER, MAINTENANCE -> branches.findAllByCodeInOrderByCodeAsc(user.branchCodes());
         };
-        return visible.stream().map(BranchView::from).toList();
+        String search = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        return visible.stream()
+                .filter(branch -> region == null || region.equals(branch.region().code()))
+                .filter(branch -> type == null || type.equals(branch.type().code()))
+                .filter(branch -> branch.code().toLowerCase(Locale.ROOT).contains(search)
+                        || branch.address().toLowerCase(Locale.ROOT).contains(search))
+                .map(BranchView::from)
+                .toList();
     }
 
     BranchView branch(String username, String code) {
+        return BranchView.from(visibleBranch(account(username), code));
+    }
+
+    public void requireBranch(String username, String code) {
+        visibleBranch(account(username), code);
+    }
+
+    public void requireBranchPermission(String username, String code, Role.Permission permission) {
         AppUser user = account(username);
+        visibleBranch(user, code);
+        requirePermission(user, permission);
+    }
+
+    boolean isAdministrator(String username) {
+        return account(username).role() == Role.ADMIN;
+    }
+
+    private static void requirePermission(AppUser user, Role.Permission permission) {
+        if (user.role() != Role.ADMIN && !user.role().permissions().contains(permission)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Недостаточно прав для этого действия.");
+        }
+    }
+
+    private Branch visibleBranch(AppUser user, String code) {
         return branches.findById(code)
                 .filter(user::sees)
-                .map(BranchView::from)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Отделение недоступно."));
     }
 
@@ -120,10 +151,15 @@ class AccessService {
 
     record Profile(String username, String displayName, Role role, String roleLabel, List<Role.Permission> permissions) {}
 
-    record BranchView(String code, String name, String address, String regionCode, String regionName) {
+    record BranchView(String code, String name, String address, String regionCode, String regionName,
+                      String typeCode, String typeName, BigDecimal area, Integer floors, String openingHours,
+                      String responsiblePeople, boolean hasPhoto) {
         private static BranchView from(Branch branch) {
             Region region = branch.region();
-            return new BranchView(branch.code(), branch.name(), branch.address(), region.code(), region.name());
+            BranchType type = branch.type();
+            return new BranchView(branch.code(), branch.name(), branch.address(), region.code(), region.name(),
+                    type.code(), type.name(), branch.area(), branch.floors(), branch.openingHours(),
+                    branch.responsiblePeople(), branch.photoId() != null);
         }
     }
 

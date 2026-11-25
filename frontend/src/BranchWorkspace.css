@@ -1,0 +1,39 @@
+.registry-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.registry-heading h1 { overflow-wrap: anywhere; }
+.registry-heading .branch-code { display: inline-block; margin-bottom: .75rem; }
+.registry-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+  gap: .9rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+.registry-row { display: grid; grid-template-columns: auto minmax(0, 1.35fr) minmax(0, .8fr); text-decoration: none; }
+.registry-row > span { overflow-wrap: anywhere; }
+.registry-meta { font-size: .85rem; color: var(--muted); }
+.registry-row:focus-visible, .branch-tabs a:focus-visible, .back-link:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.back-link { display: inline-block; margin-bottom: 1rem; color: var(--accent); font-weight: 600; }
+.branch-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.branch-tabs a { color: var(--muted); padding: .75rem; text-decoration: none; border-bottom: 3px solid transparent; }
+.branch-tabs a[aria-current], .branch-tabs a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+.branch-card-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.detail-fields dd { overflow-wrap: anywhere; }
+.photo-panel { display: grid; gap: .75rem; }
+.photo-panel img { display: block; width: 100%; max-height: 21rem; object-fit: contain; border-radius: .4rem; }
+.registry-form { max-width: 58rem; }
+.field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wide-field, .form-actions { grid-column: 1 / -1; }
+.form-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.registry-form .error { margin-top: .85rem; }
+@media (max-width: 900px) {
+  .branch-card-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 680px) {
+  .registry-filters, .field-grid { grid-template-columns: 1fr; }
+  .registry-row { grid-template-columns: auto minmax(0, 1fr); }
+  .registry-meta { grid-column: 2; }
+  .branch-tabs a { padding: .65rem .5rem; }
+}

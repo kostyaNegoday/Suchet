@@ -4,3 +4,5 @@
 !.env.example
 .idea/
 backend/target/
+backend/uploads/
+__pycache__/

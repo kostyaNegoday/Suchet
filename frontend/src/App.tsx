@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AccessPanel } from './AccessPanel'
-import { api, ApiError, permissionLabels } from './api'
+import { api, ApiError } from './api'
+import { BranchWorkspace } from './BranchWorkspace'
 import type { Branch, Profile } from './api'
 import './App.css'
 
@@ -108,89 +109,21 @@ function Login({ onLogin, demoEnabled }: { onLogin: (workspace: Workspace) => vo
   )
 }
 
-const roleHeadings: Record<Profile['role'], string> = {
-  STAFF: 'Моё отделение',
-  BRANCH_MANAGER: 'Моё отделение',
-  MAINTENANCE: 'Отделения в обслуживании',
-  REGIONAL_MANAGER: 'Отделения региона',
-  ADMIN: 'Сеть отделений',
-}
-
-function BranchList({ workspace }: { workspace: Workspace }) {
-  const [detail, setDetail] = useState<Branch | null>(null)
-  const [loading, setLoading] = useState<string | null>(null)
-  const [error, setError] = useState('')
-  const { profile, branches } = workspace
-
-  async function openBranch(code: string) {
-    setLoading(code)
-    setError('')
-    setDetail(null)
-    try {
-      setDetail(await api.branch(code))
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Проверьте подключение к сервису.')
-    } finally {
-      setLoading(null)
-    }
-  }
-
-  return (
-    <>
-      <header className="page-heading">
-        <h1>{roleHeadings[profile.role]}</h1>
-      </header>
-      <div className="overview-grid">
-        <section className="panel" aria-labelledby="branch-title">
-          <div className="panel-heading with-count">
-            <h2 id="branch-title">Доступные отделения</h2>
-            <span className="count">{branches.length}</span>
-          </div>
-          {branches.length === 0 && <p className="muted inset">За вами пока не закреплены отделения.</p>}
-          <ul className="branch-list">
-            {branches.map((branch) => (
-              <li key={branch.code}>
-                <button type="button" className="branch-row" onClick={() => void openBranch(branch.code)}
-                  disabled={loading !== null} aria-pressed={detail?.code === branch.code}>
-                  <span className="branch-code">{branch.code}</span>
-                  <span>
-                    <strong>{branch.name}</strong>
-                    <small>{loading === branch.code ? 'Загружаем…' : branch.regionName}</small>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {error && <p className="message error inset" role="alert">{error}</p>}
-        </section>
-        <section className="panel permissions-panel" aria-labelledby="permissions-title">
-          <div className="panel-heading"><h2 id="permissions-title">Права вашей роли</h2></div>
-          <ul className="permissions-list">
-            {profile.permissions.map((permission) => <li key={permission}>{permissionLabels[permission]}</li>)}
-          </ul>
-        </section>
-      </div>
-      {detail && (
-        <section className="panel branch-detail" aria-labelledby="detail-title">
-          <div className="panel-heading with-count">
-            <div><h2 id="detail-title">{detail.name}</h2><p>Отделение {detail.code}</p></div>
-            <button type="button" className="button quiet" onClick={() => setDetail(null)}>Скрыть</button>
-          </div>
-          <dl className="detail-fields">
-            <div><dt>Регион</dt><dd>{detail.regionName}</dd></div>
-            <div><dt>Адрес</dt><dd>{detail.address}</dd></div>
-          </dl>
-        </section>
-      )}
-    </>
-  )
-}
-
 function Desk({ workspace, onLogout }: { workspace: Workspace; onLogout: () => void }) {
   const [page, setPage] = useState<'branches' | 'access'>('branches')
   const [error, setError] = useState('')
   const [leaving, setLeaving] = useState(false)
-  const { profile, branches } = workspace
+  const { profile } = workspace
+  const [branches, setBranches] = useState(workspace.branches)
+
+  async function openAccess() {
+    try {
+      setBranches(await api.branches())
+      setPage('access')
+    } catch {
+      setError('Не удалось обновить список отделений.')
+    }
+  }
 
   async function logout() {
     setLeaving(true)
@@ -215,10 +148,10 @@ function Desk({ workspace, onLogout }: { workspace: Workspace; onLogout: () => v
         <Brand />
         <nav aria-label="Рабочий кабинет">
           <button type="button" aria-current={page === 'branches' ? 'page' : undefined}
-            onClick={() => setPage('branches')}>Отделения</button>
+            onClick={() => { window.location.hash = '#/branches'; setPage('branches') }}>Отделения</button>
           {profile.permissions.includes('MANAGE_ACCESS') && (
             <button type="button" aria-current={page === 'access' ? 'page' : undefined}
-              onClick={() => setPage('access')}>Управление доступом</button>
+              onClick={() => void openAccess()}>Управление доступом</button>
           )}
         </nav>
         <div className="identity">
@@ -231,7 +164,7 @@ function Desk({ workspace, onLogout }: { workspace: Workspace; onLogout: () => v
         {error && <p className="message error" role="alert">{error}</p>}
       </aside>
       <main className="workspace">
-        {page === 'branches' ? <BranchList workspace={workspace} /> : <AccessPanel branches={branches} />}
+        {page === 'branches' ? <BranchWorkspace profile={profile} /> : <AccessPanel branches={branches} />}
       </main>
     </div>
   )

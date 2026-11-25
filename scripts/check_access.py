@@ -5,6 +5,7 @@ import json
 import os
 from http.cookiejar import CookieJar
 from urllib.error import HTTPError
+from uuid import uuid4
 from urllib.parse import urlencode
 from urllib.request import Request, build_opener, HTTPCookieProcessor
 
@@ -48,6 +49,20 @@ class Session:
 
     def branches(self):
         return {branch["code"] for branch in self.request("/api/v1/branches")}
+
+    def json_request(self, path, method, data, status=200):
+        headers = self.csrf()
+        headers["Content-Type"] = "application/json"
+        return self.request(path, status, method, json.dumps(data).encode(), headers)
+
+    def upload(self, path, filename, content, status=204):
+        boundary = uuid4().hex
+        headers = self.csrf()
+        headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
+        body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"'
+                f'\r\nContent-Type: image/png\r\n\r\n').encode()
+        body += content + f"\r\n--{boundary}--\r\n".encode()
+        return self.request(path, status, "POST", body, headers)
 
     def assign(self, username, assignment, status=200, csrf=True):
         headers = self.csrf() if csrf else {}

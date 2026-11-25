@@ -34,7 +34,11 @@ class AccountBootstrap implements ApplicationRunner {
     public void run(ApplicationArguments arguments) {
         if (demoEnabled) {
             validatePassword(demoPassword, "SUCHET_DEMO_PASSWORD");
-            seedDemo();
+            boolean seeded = database.sql("SELECT EXISTS (SELECT 1 FROM app_user WHERE username = 'staff')")
+                    .query(Boolean.class).single();
+            if (!seeded) {
+                seedDemo();
+            }
         }
         if (adminPassword.isBlank() && !demoEnabled) {
             return;
@@ -77,8 +81,10 @@ class AccountBootstrap implements ApplicationRunner {
     }
 
     private void insertBranch(String code, String name, String address, String region) {
-        database.sql("INSERT INTO branch (code, name, address, region_code) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING")
-                .params(code, name, address, region).update();
+        database.sql("""
+                INSERT INTO branch (code, name, address, region_code, area, floors, opening_hours, responsible_people)
+                VALUES (?, ?, ?, ?, 120, 1, 'Пн–Сб 09:00–18:00', 'Руководитель отделения') ON CONFLICT DO NOTHING
+                """).params(code, name, address, region).update();
     }
 
     private boolean insertUser(String username, String name, String password, Role role, String region) {

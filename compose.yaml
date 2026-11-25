@@ -25,6 +25,11 @@ services:
       SUCHET_DEMO_PASSWORD: ${SUCHET_DEMO_PASSWORD:-Suchet-demo-2026}
       SUCHET_ADMIN_PASSWORD: ${SUCHET_ADMIN_PASSWORD:-}
       SERVER_SERVLET_SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      SUCHET_UPLOAD_DIRECTORY: /app/uploads
+      SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 5MB
+      SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 6MB
+    volumes:
+      - uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -49,4 +54,5 @@ services:
       retries: 10
 
 volumes:
+  uploads:
   postgres-data:

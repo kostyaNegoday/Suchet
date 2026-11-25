@@ -7,12 +7,12 @@ import java.util.Collection;
 import java.util.List;
 
 interface BranchRepository extends JpaRepository<Branch, String> {
-    @EntityGraph(attributePaths = "region")
+    @EntityGraph(attributePaths = {"region", "type"})
     List<Branch> findAllByOrderByCodeAsc();
 
-    @EntityGraph(attributePaths = "region")
+    @EntityGraph(attributePaths = {"region", "type"})
     List<Branch> findAllByRegion_CodeOrderByCodeAsc(String regionCode);
 
-    @EntityGraph(attributePaths = "region")
+    @EntityGraph(attributePaths = {"region", "type"})
     List<Branch> findAllByCodeInOrderByCodeAsc(Collection<String> codes);
 }

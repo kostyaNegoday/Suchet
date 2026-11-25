@@ -1,0 +1,15 @@
+.resource-stack { display: grid; gap: 1rem; }
+.resource-stack .registry-heading { margin-bottom: 0; }
+.resource-list > li + li { border-top: 1px solid var(--line); }
+.resource-row { display: flex; justify-content: space-between; align-items: center; gap: .65rem; flex-wrap: wrap; }
+.resource-row, .reading-row { padding: .85rem 1.25rem; overflow-wrap: anywhere; }
+.resource-row small, .correction-log small { display: block; color: var(--muted); margin-top: .25rem; }
+.reading-heading { padding: 0; }
+.form-title { margin-bottom: .8rem; }
+.reading-preview, .correction-form { display: grid; gap: .65rem; padding: .8rem; border-radius: .55rem; background: var(--canvas); }
+.charge-info { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .8rem; margin-top: .45rem; }
+.charge-state { color: var(--muted); }
+.reading-photo, .correction-log, .correction-form { margin-top: .7rem; }
+.correction-log summary { color: var(--accent); cursor: pointer; }
+.correction-log li { padding: .55rem 0 .15rem 1rem; }
+.correction-log p { margin-top: .25rem; }

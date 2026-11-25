@@ -1,7 +1,6 @@
 package ru.suchet.access;
 
 import java.security.Principal;
-import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
@@ -39,16 +38,6 @@ class AccessController {
     @GetMapping("/auth/me")
     AccessService.Profile profile(Principal principal) {
         return access.profile(principal.getName());
-    }
-
-    @GetMapping("/branches")
-    List<AccessService.BranchView> branches(Principal principal) {
-        return access.branches(principal.getName());
-    }
-
-    @GetMapping("/branches/{code}")
-    AccessService.BranchView branch(Principal principal, @PathVariable String code) {
-        return access.branch(principal.getName(), code);
     }
 
     @GetMapping("/admin/access")
