@@ -13,3 +13,5 @@
 .correction-log summary { color: var(--accent); cursor: pointer; }
 .correction-log li { padding: .55rem 0 .15rem 1rem; }
 .correction-log p { margin-top: .25rem; }
+.reading-hint { margin-bottom: .85rem; }
+.meter-number { margin-top: .45rem; overflow-wrap: anywhere; }

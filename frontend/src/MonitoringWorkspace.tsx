@@ -18,9 +18,13 @@ function lastMonth() {
 }
 const keyOf = (signal: Signal) => [signal.site.code, signal.resource, signal.unit].join(':')
 const labelFor = (signal: Signal) => signal.resource ? resources[signal.resource] : 'Учёт ресурсов'
+const MONTH_PATTERN = /^[0-9]{4}-(0[1-9]|1[0-2])$/
 
-export function MonitoringWorkspace({ profile, demoEnabled }: { profile: Profile; demoEnabled: boolean }) {
+export function MonitoringWorkspace({ profile, demoEnabled, canOpenDemo }: {
+  profile: Profile; demoEnabled: boolean; canOpenDemo: boolean
+}) {
   const [month, setMonth] = useState(() => locationQuery().get('month') || lastMonth())
+  const [monthDraft, setMonthDraft] = useState(month)
   const [region, setRegion] = useState('')
   const [selected, setSelected] = useState(() => locationQuery().get('signal') ?? '')
   const [tab, setTab] = useState<'EXCESS' | 'INSUFFICIENT'>('EXCESS')
@@ -28,6 +32,7 @@ export function MonitoringWorkspace({ profile, demoEnabled }: { profile: Profile
   const [regions, setRegions] = useState<{ code: string; name: string }[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const list = useRef<HTMLUListElement>(null)
 
   useEffect(() => {
     let active = true
@@ -48,54 +53,79 @@ export function MonitoringWorkspace({ profile, demoEnabled }: { profile: Profile
   const signal = !loading ? report?.signals.find((item) => keyOf(item) === selected) : undefined
   const excess = report?.signals.filter((item) => item.status === 'EXCESS') ?? []
   const missing = report?.signals.filter((item) => item.status === 'INSUFFICIENT') ?? []
-  const visible = tab === 'EXCESS' ? excess : missing
+  const activeTab = signal?.status ?? tab
+  const visible = activeTab === 'EXCESS' ? excess : missing
   const canAssign = profile.role === 'ADMIN' || profile.permissions.includes('ASSIGN_WORK')
 
   function period(value: string) {
-    if (!value || value === month) return
+    setMonthDraft(value)
+    if (!MONTH_PATTERN.test(value) || value === month) return
     setLoading(true)
     setSelected('')
     setMonth(value)
   }
 
+  function openDemo() {
+    if (month !== '2026-09' || region) setLoading(true)
+    setMonth('2026-09')
+    setMonthDraft('2026-09')
+    setRegion('')
+    setTab('EXCESS')
+    setSelected('DEMO-SAM-01:WATER:M3')
+  }
+
+  function closeSignal() {
+    setTab(activeTab)
+    setSelected('')
+    list.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus()
+  }
+
   return <div className="monitoring">
-    <header className="page-heading"><h1>Контроль перерасхода</h1><p>Сравнение по полным периодам и источники показаний.</p></header>
+    <header className="page-heading"><h1>Контроль перерасхода</h1><p>Сравнивайте расход отделений и проверяйте отклонения по исходным показаниям.</p></header>
     {demoEnabled && <aside className="monitor-notice">
       <span>Демо-режим. Адреса из справочника, учебные показания помечены отдельно.</span>
-      <button className="button quiet" type="button" onClick={() => {
-        period('2026-09'); setRegion(''); setTab('EXCESS')
-      }}>Учебный сценарий · сентябрь 2026</button>
+      {canOpenDemo && <button className="button quiet" type="button" onClick={openDemo}>Открыть учебный пример</button>}
     </aside>}
-    <section className="panel">
+    <section className="panel" aria-label="Параметры сводки">
       <div className="monitor-filters">
-        <label>Отчётный месяц<input type="month" value={month} onChange={(event) => period(event.target.value)} /></label>
+        <label>Отчётный месяц<input type="month" value={monthDraft} placeholder="ГГГГ-ММ"
+          onChange={(event) => period(event.target.value)} onBlur={() => setMonthDraft(month)} /></label>
         <label>Регион<select value={region} onChange={(event) => {
           setLoading(true); setSelected(''); setRegion(event.target.value)
         }}>
           <option value="">Все доступные регионы</option>
           {regions.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
         </select></label>
-        {report && !loading && <p className="muted">Объектов: {report.sites} · без превышения: {report.normal} (по ресурсам)</p>}
+        {report && !loading && <dl className="monitor-summary">
+          <div><dt>Объекты</dt><dd>{number(report.sites)}</dd></div>
+          <div><dt>Ресурсы без превышения</dt><dd>{number(report.normal)}</dd></div>
+        </dl>}
       </div>
-      {loading && <p className="inset" role="status">Рассчитываем сводку…</p>}
-      {error && <p className="message error inset" role="alert">{error}</p>}
-      {!loading && report && <>
-        <div className="signal-views" aria-label="Состояние данных">
-          <button type="button" aria-pressed={tab === 'EXCESS'} onClick={() => { setTab('EXCESS'); setSelected('') }}>Перерасход ({excess.length})</button>
-          <button type="button" aria-pressed={tab === 'INSUFFICIENT'} onClick={() => { setTab('INSUFFICIENT'); setSelected('') }}>Недостаточно данных ({missing.length})</button>
+    </section>
+    {loading && <p className="panel inset" role="status">Рассчитываем сводку…</p>}
+    {error && <p className="panel message error inset" role="alert">{error}</p>}
+    {!loading && report && <div className={signal ? 'signal-workbench has-signal' : 'signal-workbench'}>
+      <section className="panel signal-list" aria-label="Сигналы по отделениям">
+        <div className="signal-views" role="group" aria-label="Состояние данных">
+          <button type="button" aria-pressed={activeTab === 'EXCESS'} onClick={() => { setTab('EXCESS'); setSelected('') }}>
+            Перерасход <span>{excess.length}</span>
+          </button>
+          <button type="button" aria-pressed={activeTab === 'INSUFFICIENT'} onClick={() => { setTab('INSUFFICIENT'); setSelected('') }}>
+            Недостаточно данных <span>{missing.length}</span>
+          </button>
         </div>
         {visible.length === 0 && <p className="muted inset">За выбранный период таких записей нет.</p>}
-        <ul className="branch-list">{visible.map((item) => <li key={keyOf(item)}>
+        <ul className="branch-list" ref={list}>{visible.map((item) => <li key={keyOf(item)}>
           <button type="button" className="branch-row signal-row" aria-pressed={selected === keyOf(item)}
             onClick={() => setSelected(keyOf(item))}>
             <span className="branch-code">{item.site.code}</span>
             <span><strong>{item.site.name}</strong><small>{labelFor(item)} · {item.site.regionName}</small></span>
-            <span className={tab === 'EXCESS' ? 'signal-amount' : 'muted'}>{tab === 'EXCESS' ? rubles(item.excessRubles) : item.reason}</span>
+            <span className={item.excessRubles !== null ? 'signal-amount' : 'muted'}>{activeTab === 'EXCESS' ? rubles(item.excessRubles) : item.reason}</span>
           </button>
         </li>)}</ul>
-      </>}
-    </section>
-    {signal && <SignalCard key={keyOf(signal) + month} signal={signal} month={month} canAssign={canAssign} />}
+      </section>
+      {signal && <SignalCard key={keyOf(signal) + month} signal={signal} month={month} canAssign={canAssign} onClose={closeSignal} />}
+    </div>}
     <details className="period-evidence source-references">
       <summary>Источники справочника и опубликованных тарифов</summary>
       <p><a href="https://info.pochta.ru/support/database/ops">Почта России · эталонный справочник</a> и официальные карточки объектов, сверка 26.11.2026.</p>
@@ -105,23 +135,40 @@ export function MonitoringWorkspace({ profile, demoEnabled }: { profile: Profile
   </div>
 }
 
-function SignalCard({ signal, month, canAssign }: { signal: Signal; month: string; canAssign: boolean }) {
+function SignalCard({ signal, month, canAssign, onClose }: {
+  signal: Signal; month: string; canAssign: boolean; onClose: () => void
+}) {
   const unit = signal.unit ? units[signal.unit] : ''
+  const consumption = signal.current?.consumption ?? null
+  const consumptionMax = Math.max(consumption ?? 0, signal.baseline ?? 0)
+  const showComparison = consumption !== null && signal.baseline !== null && consumptionMax > 0
   const card = useRef<HTMLElement>(null)
   useEffect(() => {
     card.current?.focus({ preventScroll: true })
     card.current?.scrollIntoView({ block: 'start' })
   }, [])
   return <section className="panel signal-card" ref={card} tabIndex={-1} aria-label="Карточка сигнала">
-    <div className="panel-heading"><h2>{signal.site.name} · {labelFor(signal)}</h2><p>{signal.site.address}</p></div>
+    <div className="panel-heading signal-heading">
+      <div><h2>{signal.site.name} · {labelFor(signal)}</h2><p>{signal.site.address}</p></div>
+      <button type="button" className="button quiet" onClick={onClose}>К списку сигналов</button>
+    </div>
     <div className="inset signal-content">
       {signal.demo && <p className="demo-label">Учебные данные</p>}
       {signal.reason && <p className="muted">{signal.reason}</p>}
-      {signal.current && <dl className="monitor-metrics">
-        <div><dt>Текущий расход</dt><dd>{number(signal.current.consumption)} {unit}</dd></div>
-        <div><dt>База сравнения</dt><dd>{number(signal.baseline)} {unit}</dd></div>
-        <div><dt>Тариф оценки</dt><dd>{signal.rate ? number(signal.rate.rate) + ' ₽/' + unit : '—'}</dd></div>
-      </dl>}
+      {signal.current && <div className="signal-measurements">
+        <dl className="signal-compare">
+          {([['Текущий расход', consumption], ['База сравнения', signal.baseline]] as const).map(([label, value]) => <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              <span>{value === null ? '—' : `${number(value)} ${unit}`}</span>
+              {showComparison && <span className="signal-track" aria-hidden="true">
+                <span style={{ width: `${(value ?? 0) / consumptionMax * 100}%` }} />
+              </span>}
+            </dd>
+          </div>)}
+        </dl>
+        <dl className="signal-rate"><dt>Тариф оценки</dt><dd>{signal.rate ? number(signal.rate.rate) + ' ₽/' + unit : '—'}</dd></dl>
+      </div>}
       {signal.rate && <p className="muted">{sourceLabels[signal.rate.sourceKind]} от {dateLabel(signal.rate.effectiveOn)}. Ставка на конец периода.</p>}
       {signal.status === 'EXCESS' && <>
         <p className="signal-formula">{signal.rate
@@ -144,6 +191,20 @@ function AssignWork({ signal, month, enabled }: { signal: Signal; month: string;
   const [executors, setExecutors] = useState<{ username: string; displayName: string }[] | null>(null)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const assignmentTitle = useRef<HTMLHeadingElement>(null)
+  const assignButton = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!assigning) return
+    assignmentTitle.current?.focus()
+    let active = true
+    monitoringApi.executors(code).then((result) => {
+      if (active) setExecutors(result)
+    }).catch((reason) => {
+      if (active) setError(feedback(reason, 'Не удалось загрузить исполнителей.'))
+    })
+    return () => { active = false }
+  }, [assigning, code])
 
   useEffect(() => {
     let active = true
@@ -154,11 +215,10 @@ function AssignWork({ signal, month, enabled }: { signal: Signal; month: string;
     return () => { active = false }
   }, [code, month, signal.resource, signal.unit])
 
-  async function openForm() {
+  function openForm() {
     setError('')
+    setExecutors(null)
     setAssigning(true)
-    try { setExecutors(await monitoringApi.executors(code)) }
-    catch (reason) { setError(feedback(reason, 'Не удалось загрузить исполнителей.')) }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -178,9 +238,10 @@ function AssignWork({ signal, month, enabled }: { signal: Signal; month: string;
   const earliest = signal.current?.end ?? today()
   return <div>
     {existing ? <a className="back-link" href={worksLink(code, existing.id)}>Открыть связанную задачу</a> :
-      enabled && !assigning && <button type="button" className="button primary" onClick={() => void openForm()}>Создать задачу</button>}
-    {assigning && <form className="monitor-action" onSubmit={(event) => void submit(event)}>
-      <h3>Назначить проверку</h3>
+      enabled && <button type="button" className="button primary" ref={assignButton}
+        hidden={assigning} onClick={openForm}>Создать задачу</button>}
+    {assigning && !existing && <form className="monitor-action" onSubmit={(event) => void submit(event)}>
+      <h3 ref={assignmentTitle} tabIndex={-1}>Назначить проверку</h3>
       {!executors && !error && <p role="status">Загружаем исполнителей…</p>}
       {executors?.length === 0 && <p>Закрепите сотрудника эксплуатации за отделением в управлении доступом.</p>}
       {!!executors?.length && <fieldset className="field-grid" disabled={pending}>
@@ -189,8 +250,15 @@ function AssignWork({ signal, month, enabled }: { signal: Signal; month: string;
           {executors.map((user) => <option key={user.username} value={user.username}>{user.displayName}</option>)}
         </select></label>
         <label>Срок выполнения<input name="due" type="date" min={earliest} defaultValue={today() < earliest ? earliest : today()} required /></label>
-        <div className="form-actions"><button className="button primary">Назначить задачу</button></div>
       </fieldset>}
+      <div className="form-actions monitor-assignment-actions">
+        {!!executors?.length && <button className="button primary" disabled={pending}>Назначить задачу</button>}
+        <button type="button" className="button quiet" disabled={pending} onClick={() => {
+          setAssigning(false)
+          setError('')
+          requestAnimationFrame(() => assignButton.current?.focus())
+        }}>Отмена</button>
+      </div>
     </form>}
     {error && <p className="message error" role="alert">{error}</p>}
   </div>

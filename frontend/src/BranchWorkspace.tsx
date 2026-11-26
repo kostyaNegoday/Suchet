@@ -85,7 +85,7 @@ function BranchRegister({ catalog, canCreate, onCreate }: {
 
   return <>
     <header className="page-heading registry-heading">
-      <h1>Реестр отделений</h1>
+      <div><h1>Реестр отделений</h1><p>Карточки отделений, приборы учёта и работы по каждому объекту.</p></div>
       {canCreate && <button type="button" className="button primary" onClick={onCreate}>Добавить отделение</button>}
     </header>
     <section className="panel" aria-label="Поиск и список отделений">
@@ -110,15 +110,18 @@ function BranchRegister({ catalog, canCreate, onCreate }: {
       {loading && <p className="muted inset" role="status">Загружаем список…</p>}
       {error && <p className="message error inset" role="alert">{error}</p>}
       {!loading && branches?.length === 0 && <p className="muted inset">Отделения не найдены. Измените поиск или фильтры.</p>}
-      {!loading && branches && <ul className="branch-list">
-        {branches.map((branch) => <li key={branch.code}>
-          <a className="branch-row registry-row" href={branchLink(branch.code)}>
-            <span className="branch-code">{branch.code}</span>
-            <span><strong>{branch.name}</strong><small>{branch.address}</small></span>
-            <span className="registry-meta">{branch.regionName}<small>{branch.typeName}</small></span>
-          </a>
-        </li>)}
-      </ul>}
+      {!loading && !!branches?.length && <>
+        <div className="panel-heading with-count"><h2>Отделения</h2><span className="count">Найдено {branches.length}</span></div>
+        <ul className="branch-list">
+          {branches.map((branch) => <li key={branch.code}>
+            <a className="branch-row registry-row" href={branchLink(branch.code)}>
+              <span className="branch-code">{branch.code}</span>
+              <span><strong>{branch.name}</strong><small>{branch.address}</small></span>
+              <span className="registry-meta">{branch.regionName}<small>{branch.typeName}</small></span>
+            </a>
+          </li>)}
+        </ul>
+      </>}
     </section>
   </>
 }

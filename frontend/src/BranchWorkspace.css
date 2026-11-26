@@ -8,7 +8,17 @@
   padding: 1rem 1.25rem;
   border-bottom: 1px solid var(--line);
 }
-.registry-row { display: grid; grid-template-columns: auto minmax(0, 1.35fr) minmax(0, .8fr); text-decoration: none; }
+.registry-row { display: grid; grid-template-columns: minmax(6.8rem, max-content) minmax(0, 1.35fr) minmax(0, .8fr) auto; text-decoration: none; }
+.registry-row .branch-code { justify-self: start; }
+.registry-row::after {
+  width: .5rem;
+  height: .5rem;
+  margin-inline: .1rem;
+  border-top: 1.5px solid var(--accent);
+  border-right: 1.5px solid var(--accent);
+  transform: rotate(45deg);
+  content: "";
+}
 .registry-row > span { overflow-wrap: anywhere; }
 .registry-meta { font-size: .85rem; color: var(--muted); }
 .registry-row:focus-visible, .branch-tabs a:focus-visible, .back-link:focus-visible {
@@ -19,6 +29,7 @@
 .branch-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; border-bottom: 1px solid var(--line); }
 .branch-tabs a { color: var(--muted); padding: .75rem; text-decoration: none; border-bottom: 3px solid transparent; }
 .branch-tabs a[aria-current], .branch-tabs a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+.branch-tabs a { transition: color var(--motion-quick) ease, border-color var(--motion-quick) ease; }
 .branch-card-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
 .detail-fields dd { overflow-wrap: anywhere; }
 .photo-panel { display: grid; gap: .75rem; }
@@ -33,7 +44,8 @@
 }
 @media (max-width: 680px) {
   .registry-filters, .field-grid { grid-template-columns: 1fr; }
-  .registry-row { grid-template-columns: auto minmax(0, 1fr); }
+  .registry-row { grid-template-columns: fit-content(40%) minmax(0, 1fr) auto; }
+  .registry-row::after { grid-area: 1 / 3 / span 2 / 4; }
   .registry-meta { grid-column: 2; }
   .branch-tabs a { padding: .65rem .5rem; }
 }

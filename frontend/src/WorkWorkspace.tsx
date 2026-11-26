@@ -29,10 +29,10 @@ function WorkList({ code }: { code: string }) {
     {!error && !items && <p className="inset" role="status">Загружаем задачи…</p>}
     {items?.length === 0 && <p className="muted inset">Связанных задач пока нет.</p>}
     {!!items?.length && <ul className="branch-list">{items.map((work) => <li key={work.id}>
-      <a className="branch-row registry-row signal-row" href={worksLink(code, work.id)}>
+      <a className="branch-row registry-row" href={worksLink(code, work.id)}>
         <span className="branch-code">№ {work.id}</span>
         <span><strong>{resources[work.resource]} · {work.recommendation}</strong><small>{work.executorName}</small></span>
-        <span>{work.completedOn ? 'Выполнено ' + dateLabel(work.completedOn) : 'Срок ' + dateLabel(work.dueOn)}</span>
+        <span className="registry-meta">{work.completedOn ? 'Выполнено ' + dateLabel(work.completedOn) : 'Срок ' + dateLabel(work.dueOn)}</span>
       </a>
     </li>)}</ul>}
   </section>

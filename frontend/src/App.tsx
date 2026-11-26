@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AccessPanel } from './AccessPanel'
-import { api, ApiError } from './api'
+import { api, ApiError, branchPath } from './api'
 import { BranchWorkspace } from './BranchWorkspace'
 import { MonitoringWorkspace } from './MonitoringWorkspace'
 import type { Branch, Profile } from './api'
@@ -19,16 +19,22 @@ const demoUsers = [
 
 type Workspace = { profile: Profile; branches: Branch[] }
 
+function staffReadingsPath({ profile, branches }: Workspace) {
+  const branch = branches[0]
+  return profile.role === 'STAFF' && branch ? '#' + branchPath(branch.code) + '/readings' : null
+}
+
 async function loadWorkspace(): Promise<Workspace> {
   const profile = await api.profile()
   return { profile, branches: await api.branches() }
 }
 
-function Brand() {
+function Brand({ intro = false }: { intro?: boolean }) {
   return (
     <div className="brand">
-      <span className="brand-mark" aria-hidden="true">Э</span>
-      <span><strong>Энергоучёт</strong><small>Эксплуатация отделений</small></span>
+      <img className="brand-logo" src={intro ? '/russian-post-logo-white.svg' : '/russian-post-logo.svg'}
+        width="269" height="39" alt="Почта России" />
+      {!intro && <strong>Энергоучёт</strong>}
     </div>
   )
 }
@@ -58,10 +64,10 @@ function Login({ onLogin, demoEnabled }: { onLogin: (workspace: Workspace) => vo
   return (
     <main className="signin-page">
       <section className="signin-intro" aria-labelledby="welcome-title">
-        <Brand />
+        <Brand intro />
         <div className="signin-copy">
-          <h1 id="welcome-title">Сеть почтовых отделений</h1>
-          <p>Учёт ресурсов и управление эксплуатацией.</p>
+          <h1 id="welcome-title">Энергоучёт</h1>
+          <p>Учёт ресурсов и управление эксплуатацией сети почтовых отделений.</p>
         </div>
         <div className="postal-route" aria-hidden="true">
           <span className="postal-route-start" />
@@ -94,7 +100,7 @@ function Login({ onLogin, demoEnabled }: { onLogin: (workspace: Workspace) => vo
               <ul>
                 {demoUsers.map(([login, title]) => (
                   <li key={login}>
-                    <button type="button" disabled={pending} onClick={() => {
+                    <button type="button" disabled={pending} aria-pressed={username === login} onClick={() => {
                       setUsername(login)
                       setError('')
                       document.getElementById('password')?.focus()
@@ -131,6 +137,8 @@ function Desk({ workspace, onLogout, demoEnabled }: { workspace: Workspace; onLo
   const [leaving, setLeaving] = useState(false)
   const { profile } = workspace
   const [branches, setBranches] = useState(workspace.branches)
+  const readingsPath = staffReadingsPath(workspace)
+  const onReadingsPage = readingsPath && monitorRoute.split('?')[0] === readingsPath
 
   async function openAccess() {
     try {
@@ -163,7 +171,8 @@ function Desk({ workspace, onLogout, demoEnabled }: { workspace: Workspace; onLo
       <aside className="sidebar">
         <Brand />
         <nav aria-label="Рабочий кабинет">
-          <button type="button" aria-current={page === 'branches' ? 'page' : undefined}
+          {readingsPath && <a href={readingsPath} aria-current={onReadingsPage ? 'page' : undefined}>Внести показание</a>}
+          <button type="button" aria-current={page === 'branches' && !onReadingsPage ? 'page' : undefined}
             onClick={() => { window.location.hash = '#/branches'; setPage('branches') }}>Отделения</button>
           <button type="button" aria-current={page === 'monitoring' ? 'page' : undefined}
             onClick={() => { window.location.hash = '#/monitoring'; setPage('monitoring') }}>Перерасход</button>
@@ -172,18 +181,21 @@ function Desk({ workspace, onLogout, demoEnabled }: { workspace: Workspace; onLo
               onClick={() => void openAccess()}>Управление доступом</button>
           )}
         </nav>
-        <div className="identity">
-          <span className="avatar">{profile.displayName[0]}</span>
-          <span><strong>{profile.displayName}</strong><small>{profile.roleLabel}</small></span>
+        <div className="sidebar-account">
+          <div className="identity">
+            <span className="avatar" aria-hidden="true">{profile.displayName[0]}</span>
+            <span><strong>{profile.displayName}</strong><small>{profile.roleLabel}</small></span>
+          </div>
+          <button type="button" className="button quiet logout" disabled={leaving} onClick={() => void logout()}>
+            {leaving ? 'Выходим…' : 'Выйти'}
+          </button>
+          {error && <p className="message error" role="alert">{error}</p>}
         </div>
-        <button type="button" className="button quiet logout" disabled={leaving} onClick={() => void logout()}>
-          {leaving ? 'Выходим…' : 'Выйти'}
-        </button>
-        {error && <p className="message error" role="alert">{error}</p>}
       </aside>
       <main className="workspace">
         {page === 'branches' ? <BranchWorkspace profile={profile} /> :
-          page === 'monitoring' ? <MonitoringWorkspace key={monitorRoute} profile={profile} demoEnabled={demoEnabled} /> :
+          page === 'monitoring' ? <MonitoringWorkspace key={monitorRoute} profile={profile} demoEnabled={demoEnabled}
+            canOpenDemo={branches.some((branch) => branch.code === 'DEMO-SAM-01')} /> :
             <AccessPanel branches={branches} />}
       </main>
     </div>
@@ -214,6 +226,19 @@ export default function App() {
     return () => { active = false }
   }, [])
 
+  function enter(session: Workspace) {
+    const readingsPath = staffReadingsPath(session)
+    if (readingsPath && (!window.location.hash || window.location.hash === '#/')) {
+      window.history.replaceState(null, '', readingsPath)
+    }
+    setWorkspace(session)
+  }
+
+  function leave() {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    setWorkspace(null)
+  }
+
   if (state === 'loading') return <main className="boot" role="status">Подключаемся к Энергоучёту…</main>
   if (state === 'error') return (
     <main className="boot">
@@ -222,6 +247,6 @@ export default function App() {
     </main>
   )
   return workspace
-    ? <Desk workspace={workspace} demoEnabled={demoEnabled} onLogout={() => setWorkspace(null)} />
-    : <Login onLogin={setWorkspace} demoEnabled={demoEnabled} />
+    ? <Desk workspace={workspace} demoEnabled={demoEnabled} onLogout={leave} />
+    : <Login onLogin={enter} demoEnabled={demoEnabled} />
 }

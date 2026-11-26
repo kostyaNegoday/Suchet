@@ -12,18 +12,21 @@ export function ReadingWorkspace({ code, meters, canReport, canCorrect }: {
   canCorrect: boolean
 }) {
   const [selected, setSelected] = useState(() => Number(locationQuery().get('meter')) || null)
-  const meter = meters.find((item) => item.id === selected) ?? meters[0]
+  const meter = meters.find((item) => item.id === selected) ?? meters.find((item) => !item.retiredOn) ?? meters[0]
 
   if (!meter) return <section className="panel inset">
-    <h2>Показания</h2><p className="muted">Сначала зарегистрируйте прибор в разделе «Приборы и тарифы».</p>
+    <h2>Показания</h2><p className="muted">{canCorrect
+      ? 'Сначала зарегистрируйте прибор в разделе «Приборы и тарифы».'
+      : 'В отделении пока нет зарегистрированных счётчиков. Обратитесь в службу эксплуатации.'}</p>
   </section>
   return <div className="resource-stack">
     <section className="panel inset">
-      <label>Прибор<select value={meter.id} onChange={(e) => setSelected(Number(e.target.value))}>
+      {meters.length > 1 ? <label>Счётчик<select value={meter.id} onChange={(e) => setSelected(Number(e.target.value))}>
         {meters.map((item) => <option key={item.id} value={item.id}>
           {resources[item.resource]} · {item.serialNumber}{item.retiredOn ? ' (снят)' : ''}
         </option>)}
-      </select></label>
+      </select></label> : <strong>{resources[meter.resource]}</strong>}
+      <p className="muted meter-number">Номер счётчика: {meter.serialNumber}</p>
     </section>
     <MeterLedger key={meter.id} code={code} meter={meter} canReport={canReport} canCorrect={canCorrect} />
   </div>
@@ -150,6 +153,7 @@ function ReadingEditor({ code, meter, rows, onSave }: {
 
   return <form className="panel inset registry-form" onSubmit={(event) => void submit(event)}>
     <h2 className="form-title">Внести показание</h2>
+    <p className="muted reading-hint">Введите число с дисплея счётчика. Расход рассчитает сервис.</p>
     <fieldset className="field-grid" disabled={pending}>
       <label>Дата показания<input type="date" min={meter.installedOn} max={meter.retiredOn ?? undefined}
         required value={date} onChange={(e) => setDate(e.target.value)} /></label>
