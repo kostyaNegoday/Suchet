@@ -86,9 +86,16 @@ class BranchRegistry {
             } else {
                 database.sql("""
                         UPDATE branch SET code = ?, name = ?, address = ?, region_code = ?, type_code = ?,
-                                          area = ?, floors = ?, opening_hours = ?, responsible_people = ?
+                                          area = ?, floors = ?, opening_hours = ?, responsible_people = ?,
+                                          directory_source = CASE WHEN ROW(code, name, address, region_code, type_code, opening_hours)
+                                              IS NOT DISTINCT FROM ROW(?::varchar, ?::varchar, ?::varchar, ?::varchar, ?::varchar, ?::varchar)
+                                              THEN directory_source END,
+                                          directory_as_of = CASE WHEN ROW(code, name, address, region_code, type_code, opening_hours)
+                                              IS NOT DISTINCT FROM ROW(?::varchar, ?::varchar, ?::varchar, ?::varchar, ?::varchar, ?::varchar)
+                                              THEN directory_as_of END
                         WHERE code = ?
-                        """).params(code, name, address, region, type, area, floors, hours, responsible, currentCode)
+                        """).params(code, name, address, region, type, area, floors, hours, responsible,
+                                code, name, address, region, type, hours, code, name, address, region, type, hours, currentCode)
                         .update();
             }
         } catch (DuplicateKeyException e) {

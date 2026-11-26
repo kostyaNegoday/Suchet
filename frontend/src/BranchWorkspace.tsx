@@ -10,10 +10,11 @@ const SECTIONS = { meters: 'Приборы и тарифы', readings: 'Пока
 export type BranchSection = keyof typeof SECTIONS
 
 function route() {
-  const [page, code, section] = window.location.hash.slice(2).split('/')
+  const [route, query] = window.location.hash.slice(2).split('?')
+  const [page, code, section] = route.split('/')
   return page === 'branches'
-    ? { code, section: Object.hasOwn(SECTIONS, section) ? section as BranchSection : undefined }
-    : { code: undefined, section: undefined }
+    ? { code, section: Object.hasOwn(SECTIONS, section) ? section as BranchSection : undefined, query }
+    : { code: undefined, section: undefined, query: undefined }
 }
 
 function branchLink(code: string, section?: BranchSection) {
@@ -42,7 +43,7 @@ export function BranchWorkspace({ profile }: { profile: Profile }) {
   if (error) return <p className="message error" role="alert">{error}</p>
   if (!catalog) return <p role="status">Загружаем отделения…</p>
   if (current.code) {
-    return <BranchCard key={current.code} code={current.code} section={current.section} catalog={catalog} profile={profile} />
+    return <BranchCard key={current.code} code={current.code} section={current.section} query={current.query} catalog={catalog} profile={profile} />
   }
   if (creating) {
     return <>
@@ -122,9 +123,10 @@ function BranchRegister({ catalog, canCreate, onCreate }: {
   </>
 }
 
-function BranchCard({ code, section, catalog, profile }: {
+function BranchCard({ code, section, query, catalog, profile }: {
   code: string
   section?: BranchSection
+  query?: string
   catalog: BranchCatalog
   profile: Profile
 }) {
@@ -173,7 +175,7 @@ function BranchCard({ code, section, catalog, profile }: {
         {Object.entries(SECTIONS).map(([key, label]) =>
           <a key={key} href={branchLink(code, key as BranchSection)} aria-current={section === key ? 'page' : undefined}>{label}</a>)}
       </nav>
-      {section ? <BranchSections key={section} code={code} section={section} profile={profile} /> :
+      {section ? <BranchSections key={section + (query ?? '')} code={code} section={section} profile={profile} /> :
         editing ? <BranchEditor branch={branch} catalog={catalog} administrator={isAdmin}
           onCancel={() => setEditing(false)} onSave={(saved) => {
             if (saved.code !== code) window.location.hash = branchLink(saved.code)
@@ -190,6 +192,10 @@ function BranchCard({ code, section, catalog, profile }: {
                 <Field label="Этажность" value={branch.floors} />
                 <Field label="Режим работы" value={branch.openingHours} />
                 <Field label="Ответственные" value={branch.responsiblePeople} />
+                {branch.directorySource && <div><dt>Справочник</dt><dd>
+                  <a href={branch.directorySource} target="_blank" rel="noreferrer">Карточка Почты России</a>
+                  {branch.directoryAsOf && <span> · сверено {branch.directoryAsOf.split('-').reverse().join('.')}</span>}
+                </dd></div>}
               </dl>
             </section>
             <section className="panel">

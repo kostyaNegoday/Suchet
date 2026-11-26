@@ -5,14 +5,12 @@ import type { BranchSection } from './BranchWorkspace'
 import { allowedUnits, resourceApi, resources, units } from './resourceApi'
 import type { Inventory, Meter, Resource, Unit } from './resourceApi'
 import { ReadingWorkspace } from './ReadingWorkspace'
+import { WorkWorkspace } from './WorkWorkspace'
 import { dateLabel, feedback, numberLabel, today } from './resourceFormat'
 import './Resources.css'
 
 export function BranchSections({ code, section, profile }: { code: string; section: BranchSection; profile: Profile }) {
-  if (section === 'work') return <section className="panel">
-    <div className="panel-heading"><h2>Работы</h2></div>
-    <p className="muted inset">Журнал работ будет доступен после подключения календаря эксплуатации.</p>
-  </section>
+  if (section === 'work') return <WorkWorkspace code={code} profile={profile} />
   return <ResourceSection code={code} section={section} profile={profile} />
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { dateLabel, feedback, numberLabel, today } from './resourceFormat'
+import { locationQuery } from './monitoringApi'
 import { resourceApi, resources, units } from './resourceApi'
 import type { Meter, Quote, Reading } from './resourceApi'
 
@@ -10,7 +11,7 @@ export function ReadingWorkspace({ code, meters, canReport, canCorrect }: {
   canReport: boolean
   canCorrect: boolean
 }) {
-  const [selected, setSelected] = useState<number | null>(null)
+  const [selected, setSelected] = useState(() => Number(locationQuery().get('meter')) || null)
   const meter = meters.find((item) => item.id === selected) ?? meters[0]
 
   if (!meter) return <section className="panel inset">
@@ -51,6 +52,15 @@ function MeterLedger({ code, meter, canReport, canCorrect }: {
     return () => { active = false }
   }, [code, meter.id, revision])
 
+  const sourceReading = locationQuery().get('reading')
+  useEffect(() => {
+    if (sourceReading && rows?.some((row) => String(row.id) === sourceReading)) {
+      const target = document.getElementById('reading-' + sourceReading)
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView({ block: 'center' })
+    }
+  }, [rows, sourceReading])
+
   if (error) return <p className="message error" role="alert">{error}</p>
   if (!rows) return <p role="status">Загружаем журнал…</p>
   return <>
@@ -60,7 +70,8 @@ function MeterLedger({ code, meter, canReport, canCorrect }: {
       <div className="panel-heading"><h2>Журнал показаний</h2></div>
       {rows.length === 0 && <p className="muted inset">Показаний пока нет.</p>}
       <ul className="resource-list">
-        {rows.map((row) => <li key={row.id} className="reading-row">
+        {rows.map((row) => <li key={row.id} id={'reading-' + row.id} tabIndex={sourceReading === String(row.id) ? -1 : undefined}
+          className={'reading-row' + (sourceReading === String(row.id) ? ' source-highlight' : '')}>
           <div className="reading-heading resource-row">
             <div><strong>{dateLabel(row.readingOn)} · {numberLabel(row.value)} {units[meter.unit]}</strong><small>Внёс: {row.author}</small></div>
             {canCorrect && editing !== row.id && <button className="button quiet" type="button"

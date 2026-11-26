@@ -41,6 +41,8 @@ export type Branch = {
   openingHours: string | null
   responsiblePeople: string | null
   hasPhoto: boolean
+  directorySource: string | null
+  directoryAsOf: string | null
 }
 
 export type BranchInput = Pick<Branch, 'code' | 'name' | 'address' | 'regionCode' | 'typeCode'> & {

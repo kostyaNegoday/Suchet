@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { AccessPanel } from './AccessPanel'
 import { api, ApiError } from './api'
 import { BranchWorkspace } from './BranchWorkspace'
+import { MonitoringWorkspace } from './MonitoringWorkspace'
 import type { Branch, Profile } from './api'
 import './App.css'
 
@@ -12,6 +13,8 @@ const demoUsers = [
   ['maintenance', 'Служба эксплуатации'],
   ['regional', 'Региональный менеджер'],
   ['admin', 'Администратор'],
+  ['staff-scenario', 'Сотрудник учебного отделения'],
+  ['maintenance-scenario', 'Инженер учебного отделения'],
 ] as const
 
 type Workspace = { profile: Profile; branches: Branch[] }
@@ -109,8 +112,21 @@ function Login({ onLogin, demoEnabled }: { onLogin: (workspace: Workspace) => vo
   )
 }
 
-function Desk({ workspace, onLogout }: { workspace: Workspace; onLogout: () => void }) {
-  const [page, setPage] = useState<'branches' | 'access'>('branches')
+function Desk({ workspace, onLogout, demoEnabled }: { workspace: Workspace; onLogout: () => void; demoEnabled: boolean }) {
+  const [page, setPage] = useState<'branches' | 'access' | 'monitoring'>(() =>
+    window.location.hash.startsWith('#/monitoring') ? 'monitoring' : 'branches')
+  const [monitorRoute, setMonitorRoute] = useState(window.location.hash)
+
+  useEffect(() => {
+    const navigate = () => {
+      const hash = window.location.hash
+      setMonitorRoute(hash)
+      setPage(hash.startsWith('#/monitoring') ? 'monitoring' : 'branches')
+    }
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
+
   const [error, setError] = useState('')
   const [leaving, setLeaving] = useState(false)
   const { profile } = workspace
@@ -149,6 +165,8 @@ function Desk({ workspace, onLogout }: { workspace: Workspace; onLogout: () => v
         <nav aria-label="Рабочий кабинет">
           <button type="button" aria-current={page === 'branches' ? 'page' : undefined}
             onClick={() => { window.location.hash = '#/branches'; setPage('branches') }}>Отделения</button>
+          <button type="button" aria-current={page === 'monitoring' ? 'page' : undefined}
+            onClick={() => { window.location.hash = '#/monitoring'; setPage('monitoring') }}>Перерасход</button>
           {profile.permissions.includes('MANAGE_ACCESS') && (
             <button type="button" aria-current={page === 'access' ? 'page' : undefined}
               onClick={() => void openAccess()}>Управление доступом</button>
@@ -164,7 +182,9 @@ function Desk({ workspace, onLogout }: { workspace: Workspace; onLogout: () => v
         {error && <p className="message error" role="alert">{error}</p>}
       </aside>
       <main className="workspace">
-        {page === 'branches' ? <BranchWorkspace profile={profile} /> : <AccessPanel branches={branches} />}
+        {page === 'branches' ? <BranchWorkspace profile={profile} /> :
+          page === 'monitoring' ? <MonitoringWorkspace key={monitorRoute} profile={profile} demoEnabled={demoEnabled} /> :
+            <AccessPanel branches={branches} />}
       </main>
     </div>
   )
@@ -202,6 +222,6 @@ export default function App() {
     </main>
   )
   return workspace
-    ? <Desk workspace={workspace} onLogout={() => setWorkspace(null)} />
+    ? <Desk workspace={workspace} demoEnabled={demoEnabled} onLogout={() => setWorkspace(null)} />
     : <Login onLogin={setWorkspace} demoEnabled={demoEnabled} />
 }

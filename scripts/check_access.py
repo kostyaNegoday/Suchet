@@ -89,7 +89,14 @@ def main():
         profile = session.request("/api/v1/auth/me")
         assert profile["role"] == role
         assert set(profile["permissions"]) == permissions
-        assert session.branches() == allowed
+        visible = session.request("/api/v1/branches")
+        codes = {branch["code"] for branch in visible}
+        if role in {"ADMIN", "REGIONAL_MANAGER"}:
+            assert codes >= allowed
+            if role == "REGIONAL_MANAGER":
+                assert {branch["regionCode"] for branch in visible} == {"SAM"}
+        else:
+            assert codes == allowed
         for branch in ROLES["admin"][1]:
             session.request("/api/v1/branches/" + branch, 200 if branch in allowed else 404)
         if username != "admin":
@@ -109,7 +116,9 @@ def main():
     try:
         admin.assign("staff", {"role": "REGIONAL_MANAGER", "regionCode": "TAT"})
         assert staff.request("/api/v1/auth/me")["role"] == "REGIONAL_MANAGER"
-        assert staff.branches() == {"420001", "423800"}
+        reassigned = staff.request("/api/v1/branches")
+        assert {branch["code"] for branch in reassigned} >= {"420001", "423800"}
+        assert {branch["regionCode"] for branch in reassigned} == {"TAT"}
         staff.request("/api/v1/branches/443001", 404)
     finally:
         admin.assign("staff", original)
