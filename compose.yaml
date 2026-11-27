@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: suchet
       POSTGRES_USER: suchet
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-suchet-local-db}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Укажите POSTGRES_PASSWORD в .env}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -20,9 +20,9 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/suchet
       SPRING_DATASOURCE_USERNAME: suchet
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-suchet-local-db}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Укажите POSTGRES_PASSWORD в .env}
       SUCHET_DEMO_ENABLED: ${SUCHET_DEMO_ENABLED:-true}
-      SUCHET_DEMO_PASSWORD: ${SUCHET_DEMO_PASSWORD:-1234}
+      SUCHET_DEMO_PASSWORD: ${SUCHET_DEMO_PASSWORD:-}
       SUCHET_ADMIN_PASSWORD: ${SUCHET_ADMIN_PASSWORD:-}
       SERVER_SERVLET_SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       SUCHET_UPLOAD_DIRECTORY: /app/uploads

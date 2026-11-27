@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AccessPanel } from './AccessPanel'
+import { AnalyticsWorkspace } from './AnalyticsWorkspace'
 import { api, ApiError, branchPath } from './api'
 import { BranchWorkspace } from './BranchWorkspace'
 import { MonitoringWorkspace } from './MonitoringWorkspace'
@@ -118,16 +119,21 @@ function Login({ onLogin, demoEnabled }: { onLogin: (workspace: Workspace) => vo
   )
 }
 
+function hashPage(hash: string) {
+  if (hash.startsWith('#/monitoring')) return 'monitoring'
+  if (hash.startsWith('#/analytics')) return 'analytics'
+  return 'branches'
+}
+
 function Desk({ workspace, onLogout, demoEnabled }: { workspace: Workspace; onLogout: () => void; demoEnabled: boolean }) {
-  const [page, setPage] = useState<'branches' | 'access' | 'monitoring'>(() =>
-    window.location.hash.startsWith('#/monitoring') ? 'monitoring' : 'branches')
+  const [page, setPage] = useState<'branches' | 'access' | 'monitoring' | 'analytics'>(() => hashPage(window.location.hash))
   const [monitorRoute, setMonitorRoute] = useState(window.location.hash)
 
   useEffect(() => {
     const navigate = () => {
       const hash = window.location.hash
       setMonitorRoute(hash)
-      setPage(hash.startsWith('#/monitoring') ? 'monitoring' : 'branches')
+      setPage(hashPage(hash))
     }
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
@@ -136,6 +142,7 @@ function Desk({ workspace, onLogout, demoEnabled }: { workspace: Workspace; onLo
   const [error, setError] = useState('')
   const [leaving, setLeaving] = useState(false)
   const { profile } = workspace
+  const canAnalyze = profile.role === 'ADMIN' || profile.permissions.includes('COMPARE_BRANCHES')
   const [branches, setBranches] = useState(workspace.branches)
   const readingsPath = staffReadingsPath(workspace)
   const onReadingsPage = readingsPath && monitorRoute.split('?')[0] === readingsPath
@@ -176,6 +183,7 @@ function Desk({ workspace, onLogout, demoEnabled }: { workspace: Workspace; onLo
             onClick={() => { window.location.hash = '#/branches'; setPage('branches') }}>Отделения</button>
           <button type="button" aria-current={page === 'monitoring' ? 'page' : undefined}
             onClick={() => { window.location.hash = '#/monitoring'; setPage('monitoring') }}>Перерасход</button>
+          {canAnalyze && <a href="#/analytics" aria-current={page === 'analytics' ? 'page' : undefined}>Аналитика сети</a>}
           {profile.permissions.includes('MANAGE_ACCESS') && (
             <button type="button" aria-current={page === 'access' ? 'page' : undefined}
               onClick={() => void openAccess()}>Управление доступом</button>
@@ -196,6 +204,8 @@ function Desk({ workspace, onLogout, demoEnabled }: { workspace: Workspace; onLo
         {page === 'branches' ? <BranchWorkspace profile={profile} /> :
           page === 'monitoring' ? <MonitoringWorkspace key={monitorRoute} profile={profile} demoEnabled={demoEnabled}
             canOpenDemo={branches.some((branch) => branch.code === 'DEMO-SAM-01')} /> :
+          page === 'analytics' ? canAnalyze ? <AnalyticsWorkspace key={monitorRoute} branches={branches} /> :
+            <p className="message error" role="alert">Аналитика доступна региональному менеджеру и администратору.</p> :
             <AccessPanel branches={branches} />}
       </main>
     </div>

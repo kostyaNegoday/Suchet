@@ -44,8 +44,13 @@ public class AccessService {
     }
 
     public List<String> visibleBranchCodes(String username, String region) {
+        return visibleBranchCodes(username, region, null);
+    }
+
+    public List<String> visibleBranchCodes(String username, String region, String type) {
         return visibleBranches(account(username)).stream()
                 .filter(branch -> region == null || region.equals(branch.region().code()))
+                .filter(branch -> type == null || type.equals(branch.type().code()))
                 .map(Branch::code).toList();
     }
 
@@ -69,6 +74,10 @@ public class AccessService {
         AppUser user = account(username);
         visibleBranch(user, code);
         requirePermission(user, permission);
+    }
+
+    public void requirePermission(String username, Role.Permission permission) {
+        requirePermission(account(username), permission);
     }
 
     public boolean isAdministrator(String username) {

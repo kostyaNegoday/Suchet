@@ -1,0 +1,5 @@
+const displayNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 })
+export const energyNumber = (value: number | null) => value === null ? '—' : displayNumber.format(value)
+const longMonth = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+export const shortMonth = new Intl.DateTimeFormat('ru-RU', { month: 'short', timeZone: 'UTC' })
+export const monthName = (month: string) => longMonth.format(new Date(month + '-01T00:00:00Z'))

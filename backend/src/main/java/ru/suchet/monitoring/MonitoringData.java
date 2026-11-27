@@ -24,10 +24,18 @@ class MonitoringData {
     }
 
     Snapshot load(List<String> codes, LocalDate from, LocalDate to) {
+        return load(codes, from, to, false);
+    }
+
+    Snapshot loadMonthlyEnergy(List<String> codes, LocalDate from, LocalDate to) {
+        return load(codes, from, to, true);
+    }
+
+    private Snapshot load(List<String> codes, LocalDate from, LocalDate to, boolean energyOnly) {
         var snapshot = new Snapshot();
         if (codes.isEmpty()) return snapshot;
         db.sql("""
-                SELECT b.code, b.name, b.address, b.region_code, r.name AS region_name
+                SELECT b.code, b.name, b.address, b.region_code, r.name AS region_name, b.type_code, b.area
                 FROM branch b JOIN region r ON r.code = b.region_code
                 WHERE b.code IN (:codes) ORDER BY b.code
                 """).param("codes", codes).query(Site.class).list()
@@ -35,7 +43,7 @@ class MonitoringData {
         db.sql("""
                 SELECT id, resource, unit, branch_code, serial_number, installed_on, retired_on, replaces_id
                 FROM meter WHERE branch_code IN (:codes)
-                """).param("codes", codes).query(Meter.class).list().forEach(meter -> {
+                """ + (energyOnly ? " AND resource <> 'WATER'" : "")).param("codes", codes).query(Meter.class).list().forEach(meter -> {
                     snapshot.meters.put(meter.id(), meter);
                     snapshot.groups.computeIfAbsent(meter.group(), key -> new ArrayList<>()).add(meter);
                 });
@@ -43,9 +51,13 @@ class MonitoringData {
                 SELECT r.id, r.meter_id, r.reading_on, r.reading_value, r.demo
                 FROM meter_reading r JOIN meter m ON m.id = r.meter_id
                 WHERE m.branch_code IN (:codes) AND r.reading_on BETWEEN :first AND :last
-                """).param("codes", codes).param("first", from).param("last", to).query(Mark.class).list()
+                """ + (energyOnly ? """
+                        AND m.resource <> 'WATER' AND
+                        (EXTRACT(DAY FROM r.reading_on) = 1 OR r.reading_on IN (m.installed_on, m.retired_on))
+                        """ : "")).param("codes", codes).param("first", from).param("last", to).query(Mark.class).list()
                 .forEach(mark -> snapshot.marks.computeIfAbsent(mark.meterId(), key -> new TreeMap<>())
                         .put(mark.readingOn(), mark));
+        if (energyOnly) return snapshot;
         db.sql("""
                 SELECT branch_code, resource, unit, effective_on, rate, source_kind
                 FROM resource_tariff WHERE branch_code IN (:codes) AND effective_on <= :last
@@ -127,7 +139,8 @@ class MonitoringData {
         }
     }
 
-    record Site(String code, String name, String address, String regionCode, String regionName) {}
+    record Site(String code, String name, String address, String regionCode, String regionName,
+                String typeCode, BigDecimal area) {}
     record Group(String branchCode, String resource, String unit) {}
     private record Meter(long id, String resource, String unit, String branchCode,
                          String serialNumber, LocalDate installedOn, LocalDate retiredOn, Long replacesId) {

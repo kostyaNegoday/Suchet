@@ -3,6 +3,7 @@
 
 import json
 import os
+from pathlib import Path
 from http.cookiejar import CookieJar
 from urllib.error import HTTPError
 from uuid import uuid4
@@ -10,8 +11,19 @@ from urllib.parse import urlencode
 from urllib.request import Request, build_opener, HTTPCookieProcessor
 
 BASE_URL = os.environ.get("SUCHET_URL", "http://127.0.0.1:8088").rstrip("/")
-DEMO_PASSWORD = os.environ.get("SUCHET_DEMO_PASSWORD", "1234")
-ADMIN_PASSWORD = os.environ.get("SUCHET_ADMIN_PASSWORD") or DEMO_PASSWORD
+def configured(name):
+    if name in os.environ:
+        return os.environ[name]
+    env_file = Path(__file__).resolve().parents[1] / ".env"
+    if env_file.exists():
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() == name:
+                return value.strip().strip("\"'")
+    return ""
+
+DEMO_PASSWORD = configured("SUCHET_DEMO_PASSWORD")
+ADMIN_PASSWORD = configured("SUCHET_ADMIN_PASSWORD") or DEMO_PASSWORD
 ROLES = {
     "staff": ("STAFF", {"443001"}, {"REPORT_READINGS"}),
     "manager": ("BRANCH_MANAGER", {"443001"}, {"EDIT_BRANCH", "REVIEW_WORK"}),
