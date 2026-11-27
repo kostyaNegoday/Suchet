@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, build_opener, HTTPCookieProcessor
 
 BASE_URL = os.environ.get("SUCHET_URL", "http://127.0.0.1:8088").rstrip("/")
-DEMO_PASSWORD = os.environ.get("SUCHET_DEMO_PASSWORD", "Suchet-demo-2026")
+DEMO_PASSWORD = os.environ.get("SUCHET_DEMO_PASSWORD", "1234")
 ADMIN_PASSWORD = os.environ.get("SUCHET_ADMIN_PASSWORD") or DEMO_PASSWORD
 ROLES = {
     "staff": ("STAFF", {"443001"}, {"REPORT_READINGS"}),

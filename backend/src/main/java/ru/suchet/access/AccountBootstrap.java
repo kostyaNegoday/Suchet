@@ -35,7 +35,7 @@ class AccountBootstrap implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments arguments) {
         if (demoEnabled) {
-            validatePassword(demoPassword, "SUCHET_DEMO_PASSWORD");
+            validatePassword(demoPassword, "SUCHET_DEMO_PASSWORD", 4);
             boolean seeded = database.sql("SELECT EXISTS (SELECT 1 FROM app_user WHERE username = 'staff')")
                     .query(Boolean.class).single();
             if (!seeded) {
@@ -46,7 +46,9 @@ class AccountBootstrap implements ApplicationRunner {
             return;
         }
         String password = adminPassword.isBlank() ? demoPassword : adminPassword;
-        validatePassword(password, "SUCHET_ADMIN_PASSWORD");
+        if (!adminPassword.isBlank()) {
+            validatePassword(adminPassword, "SUCHET_ADMIN_PASSWORD", 12);
+        }
         insertUser(AccessService.ROOT_ADMIN, "Администратор Энергоучёта", password, Role.ADMIN, null);
     }
 
@@ -71,9 +73,10 @@ class AccountBootstrap implements ApplicationRunner {
         insertUser("regional", "Ольга Лебедева", demoPassword, Role.REGIONAL_MANAGER, "SAM");
     }
 
-    private static void validatePassword(String value, String setting) {
-        if (value.length() < 12 || value.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new IllegalArgumentException(setting + " must be at least 12 characters and at most 72 UTF-8 bytes");
+    private static void validatePassword(String value, String setting, int minimumLength) {
+        if (value.length() < minimumLength || value.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException(setting + " must be at least " + minimumLength
+                    + " characters and at most 72 UTF-8 bytes");
         }
     }
 
