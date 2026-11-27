@@ -7,6 +7,7 @@ import { energyNumber, monthName, shortMonth } from './analyticsFormat'
 import { locationQuery } from './monitoringApi'
 import { feedback } from './resourceFormat'
 import { EfficiencyMatrix } from './EfficiencyMatrix'
+import { PriorityBoard } from './PriorityBoard'
 import './Analytics.css'
 
 const monthPattern = /^[0-9]{4}-(0[1-9]|1[0-2])$/
@@ -21,12 +22,20 @@ function startMonth() {
 }
 
 export function AnalyticsWorkspace({ branches }: { branches: Branch[] }) {
-  const [filters, setFilters] = useState<EnergyFilters>(() => ({
-    month: startMonth(), region: '', type: '', branch: '',
-  }))
+  const [filters, setFilters] = useState<EnergyFilters>(() => {
+    const query = locationQuery()
+    return { month: startMonth(), region: query.get('region') ?? '', type: query.get('type') ?? '', branch: query.get('branch') ?? '' }
+  })
   const [monthDraft, setMonthDraft] = useState(filters.month)
   const [loaded, setLoaded] = useState<{ key: EnergyFilters; revision: number; data?: EnergyReport; error?: string }>()
   const [revision, setRevision] = useState(0)
+  const [prioritiesOpen, setPrioritiesOpen] = useState(() => locationQuery().get('view') === 'priorities')
+
+  useEffect(() => {
+    const values = Object.entries(filters).filter(([, value]) => value)
+    if (prioritiesOpen) values.push(['view', 'priorities'])
+    window.history.replaceState(null, '', '#/analytics?' + new URLSearchParams(values))
+  }, [filters, prioritiesOpen])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -51,6 +60,13 @@ export function AnalyticsWorkspace({ branches }: { branches: Branch[] }) {
     if (monthPattern.test(value) && filters.month !== value) setFilters({ ...filters, month: value })
   }
 
+  function jump(target: string) {
+    if (target === 'analytics-priorities') setPrioritiesOpen(true)
+    const section = document.getElementById(target)
+    section?.focus({ preventScroll: true })
+    section?.scrollIntoView({ block: 'start' })
+  }
+
   return <div className="analytics">
     <header className="page-heading"><h1>Энергоэффективность сети</h1>
       <p>Потребление энергии и загрузка отделений за выбранный период.</p>
@@ -73,9 +89,15 @@ export function AnalyticsWorkspace({ branches }: { branches: Branch[] }) {
     {active?.error && <div className="panel inset analytics-error"><p role="alert">{active.error}</p>
       <button className="button quiet" type="button" onClick={() => setRevision(value => value + 1)}>Повторить</button></div>}
     {current && report && <>
+      <nav className="analytics-shortcuts" aria-label="Разделы аналитики">
+        <button className="button quiet" type="button" onClick={() => jump('analytics-trend')}>Динамика</button>
+        <button className="button quiet" type="button" onClick={() => jump('analytics-matrix')}>Матрица</button>
+        <button className="button quiet" type="button" onClick={() => jump('analytics-priorities')}>Приоритет работ</button>
+      </nav>
       <MonthlyEnergy current={current} trend={report.trend} type={filters.type} />
       <EfficiencyMatrix branches={report.branches} typeNames={new Map(types)} single={!!filters.branch}
         onResetBranch={() => setFilters({ ...filters, branch: '' })} />
+      <PriorityBoard filters={filters} open={prioritiesOpen} onToggle={() => setPrioritiesOpen(value => !value)} />
     </>}
     <ActivityUpload onSaved={() => setRevision(value => value + 1)} />
   </div>
@@ -84,7 +106,7 @@ export function AnalyticsWorkspace({ branches }: { branches: Branch[] }) {
 function MonthlyEnergy({ current, trend, type }: { current: EnergyMonth; trend: EnergyMonth[]; type: string }) {
   const max = Math.max(1, ...trend.map(row => row.energyKwh ?? 0))
   const hasTrend = trend.some(row => row.energyKwh !== null)
-  return <section className="panel analytics-month" aria-labelledby="trend-title">
+  return <section className="panel analytics-month" id="analytics-trend" tabIndex={-1} aria-labelledby="trend-title">
     <div className="panel-heading analytics-period">
       <div><h2 id="trend-title">Потребление по месяцам</h2>
         <p>{monthName(current.month)} · данные по {current.complete} из {current.total} объектов</p></div>
@@ -96,7 +118,7 @@ function MonthlyEnergy({ current, trend, type }: { current: EnergyMonth; trend: 
       {hasTrend ? <ol className="energy-bars" aria-label="График за 12 месяцев">
         {trend.map(row => <li key={row.month} className={row.month === current.month ? 'report-month' : undefined}>
           <div className="energy-bar-track" aria-hidden="true">
-            {row.energyKwh !== null && <span style={{ height: Math.max(2, row.energyKwh / max * 100) + '%' }} />}
+            {row.energyKwh !== null && row.energyKwh > 0 && <span style={{ height: Math.max(2, row.energyKwh / max * 100) + '%' }} />}
           </div>
           <span aria-hidden="true">{shortMonth.format(new Date(row.month + '-01T00:00:00Z')).replace('.', '')}</span>
           <span className="analytics-screenreader">{monthName(row.month)}, {row.energyKwh === null ? 'нет данных' :

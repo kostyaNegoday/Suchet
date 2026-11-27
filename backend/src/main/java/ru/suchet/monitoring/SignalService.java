@@ -36,8 +36,7 @@ class SignalService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     Report report(String user, YearMonth month, String region) {
-        var snapshot = data.load(access.visibleBranchCodes(user, region), EARLIEST_READING,
-                month.plusMonths(1).atDay(1));
+        var snapshot = monthlySnapshot(access.visibleBranchCodes(user, region), month);
         var signals = new ArrayList<Signal>();
         var measuredSites = new HashSet<String>();
         int normal = 0;
@@ -62,9 +61,22 @@ class SignalService {
         return new Report(month.toString(), snapshot.sites.size(), normal, signals);
     }
 
+    List<Signal> excesses(List<String> codes, YearMonth month) {
+        var snapshot = monthlySnapshot(codes, month);
+        return snapshot.groups.keySet().stream()
+                .filter(group -> snapshot.overlaps(group, month.atDay(1), month.plusMonths(1).atDay(1)))
+                .map(group -> evaluate(snapshot, group, month))
+                .filter(signal -> signal.status().equals("EXCESS"))
+                .toList();
+    }
+
+    private Snapshot monthlySnapshot(List<String> codes, YearMonth month) {
+        return data.loadMonthlySignals(codes, EARLIEST_READING, month.plusMonths(1).atDay(1));
+    }
+
     Signal forWork(String actor, Group group, YearMonth month) {
         access.requireBranch(actor, group.branchCode());
-        var snapshot = data.load(List.of(group.branchCode()), EARLIEST_READING, month.plusMonths(1).atDay(1));
+        var snapshot = monthlySnapshot(List.of(group.branchCode()), month);
         if (!snapshot.groups.containsKey(group)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Данные ресурса недоступны.");
         }

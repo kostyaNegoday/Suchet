@@ -24,14 +24,21 @@ class MonitoringData {
     }
 
     Snapshot load(List<String> codes, LocalDate from, LocalDate to) {
-        return load(codes, from, to, false);
+        return load(codes, from, to, LoadMode.LEDGER);
     }
 
     Snapshot loadMonthlyEnergy(List<String> codes, LocalDate from, LocalDate to) {
-        return load(codes, from, to, true);
+        return load(codes, from, to, LoadMode.ENERGY);
     }
 
-    private Snapshot load(List<String> codes, LocalDate from, LocalDate to, boolean energyOnly) {
+    Snapshot loadMonthlySignals(List<String> codes, LocalDate from, LocalDate to) {
+        return load(codes, from, to, LoadMode.SIGNALS);
+    }
+
+    private enum LoadMode { LEDGER, ENERGY, SIGNALS }
+
+    private Snapshot load(List<String> codes, LocalDate from, LocalDate to, LoadMode mode) {
+        boolean energyOnly = mode == LoadMode.ENERGY;
         var snapshot = new Snapshot();
         if (codes.isEmpty()) return snapshot;
         db.sql("""
@@ -51,17 +58,21 @@ class MonitoringData {
                 SELECT r.id, r.meter_id, r.reading_on, r.reading_value, r.demo
                 FROM meter_reading r JOIN meter m ON m.id = r.meter_id
                 WHERE m.branch_code IN (:codes) AND r.reading_on BETWEEN :first AND :last
-                """ + (energyOnly ? """
-                        AND m.resource <> 'WATER' AND
-                        (EXTRACT(DAY FROM r.reading_on) = 1 OR r.reading_on IN (m.installed_on, m.retired_on))
+                """ + (energyOnly ? " AND m.resource <> 'WATER'" : "") + (mode != LoadMode.LEDGER ? """
+                        AND (EXTRACT(DAY FROM r.reading_on) = 1 OR r.reading_on IN (m.installed_on, m.retired_on))
                         """ : "")).param("codes", codes).param("first", from).param("last", to).query(Mark.class).list()
                 .forEach(mark -> snapshot.marks.computeIfAbsent(mark.meterId(), key -> new TreeMap<>())
                         .put(mark.readingOn(), mark));
         if (energyOnly) return snapshot;
-        db.sql("""
+        String tariffSql = mode == LoadMode.SIGNALS ? """
+                SELECT DISTINCT ON (branch_code, resource, unit) branch_code, resource, unit, effective_on, rate, source_kind
+                FROM resource_tariff WHERE branch_code IN (:codes) AND effective_on < :last
+                ORDER BY branch_code, resource, unit, effective_on DESC
+                """ : """
                 SELECT branch_code, resource, unit, effective_on, rate, source_kind
                 FROM resource_tariff WHERE branch_code IN (:codes) AND effective_on <= :last
-                """).param("codes", codes).param("last", to).query(Rate.class).list()
+                """;
+        db.sql(tariffSql).param("codes", codes).param("last", to).query(Rate.class).list()
                 .forEach(rate -> snapshot.rates.computeIfAbsent(rate.group(), key -> new TreeMap<>())
                         .put(rate.effectiveOn(), rate));
         return snapshot;

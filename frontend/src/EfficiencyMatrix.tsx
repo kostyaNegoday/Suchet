@@ -76,7 +76,7 @@ export function EfficiencyMatrix({ branches, typeNames, single, onResetBranch }:
     setLimit(12)
   }
 
-  return <section className="panel matrix" aria-labelledby="matrix-title">
+  return <section className="panel matrix" id="analytics-matrix" tabIndex={-1} aria-labelledby="matrix-title">
     <div className="panel-heading">
       <h2 id="matrix-title">Матрица энергоэффективности</h2>
       <p>Сравнение объектов одного типа в одном регионе за выбранный месяц.</p>

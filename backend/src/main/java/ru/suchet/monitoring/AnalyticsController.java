@@ -14,10 +14,12 @@ import org.springframework.web.bind.annotation.RestController;
 class AnalyticsController {
     private final EnergyAnalytics energy;
     private final ActivityImport activity;
+    private final WorkPriorities priorities;
 
-    AnalyticsController(EnergyAnalytics energy, ActivityImport activity) {
+    AnalyticsController(EnergyAnalytics energy, ActivityImport activity, WorkPriorities priorities) {
         this.energy = energy;
         this.activity = activity;
+        this.priorities = priorities;
     }
 
     @GetMapping
@@ -26,6 +28,13 @@ class AnalyticsController {
                                   @RequestParam(required = false) String type,
                                   @RequestParam(required = false) String branch) {
         return energy.report(principal.getName(), MonitoringController.parseMonth(month), region, type, branch);
+    }
+
+    @GetMapping("/priorities")
+    java.util.List<WorkPriorities.Priority> priorities(Principal principal,
+            @RequestParam(required = false) String month, @RequestParam(required = false) String region,
+            @RequestParam(required = false) String type, @RequestParam(required = false) String branch) {
+        return priorities.list(principal.getName(), MonitoringController.parseMonth(month), region, type, branch);
     }
 
     @PostMapping("/activity")

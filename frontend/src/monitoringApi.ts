@@ -44,7 +44,8 @@ export const monitoringApi = {
   report: (month: string, region: string) =>
     request<Report>('/monitoring?' + new URLSearchParams({ month, ...(region ? { region } : {}) })),
   works: (code: string) => request<WorkSummary[]>(path(code)),
-  work: (code: string, id: string) => request<WorkDetail>(path(code) + '/' + encodeURIComponent(id)),
+  work: (code: string, id: string, signal?: AbortSignal) =>
+    request<WorkDetail>(path(code) + '/' + encodeURIComponent(id), { signal }),
   executors: (code: string) => request<{ username: string; displayName: string }[]>(path(code) + '/executors'),
   assign: (code: string, data: { month: string; resource: Resource; unit: Unit; assignedTo: string; dueOn: string }) =>
     change<WorkSummary>(path(code), 'POST', data),
