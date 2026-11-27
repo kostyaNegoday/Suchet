@@ -6,6 +6,7 @@ import type { EnergyFilters, EnergyMonth, EnergyReport } from './analyticsApi'
 import { energyNumber, monthName, shortMonth } from './analyticsFormat'
 import { locationQuery } from './monitoringApi'
 import { feedback } from './resourceFormat'
+import { EfficiencyMatrix } from './EfficiencyMatrix'
 import './Analytics.css'
 
 const monthPattern = /^[0-9]{4}-(0[1-9]|1[0-2])$/
@@ -73,6 +74,8 @@ export function AnalyticsWorkspace({ branches }: { branches: Branch[] }) {
       <button className="button quiet" type="button" onClick={() => setRevision(value => value + 1)}>Повторить</button></div>}
     {current && report && <>
       <MonthlyEnergy current={current} trend={report.trend} type={filters.type} />
+      <EfficiencyMatrix branches={report.branches} typeNames={new Map(types)} single={!!filters.branch}
+        onResetBranch={() => setFilters({ ...filters, branch: '' })} />
     </>}
     <ActivityUpload onSaved={() => setRevision(value => value + 1)} />
   </div>
