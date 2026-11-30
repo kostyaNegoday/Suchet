@@ -8,6 +8,14 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  data:
+    redis:
+      connect-timeout: 2s
+      timeout: 2s
+  session:
+    data:
+      redis:
+        namespace: suchet:session
 server:
   servlet:
     session:
@@ -16,6 +24,7 @@ server:
         name: SUCHET_SESSION
         http-only: true
         same-site: lax
+        secure: ${SERVER_SERVLET_SESSION_COOKIE_SECURE:${SESSION_COOKIE_SECURE:false}}
 management:
   endpoints:
     web:
@@ -27,7 +36,7 @@ management:
         enabled: true
       group:
         readiness:
-          include: readinessState,db
+          include: readinessState,db,redis
 suchet:
   demo:
     enabled: false

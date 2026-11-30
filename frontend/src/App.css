@@ -4,7 +4,9 @@
   gap: .85rem;
 }
 .brand { display: grid; justify-items: start; gap: .65rem; padding-block: .4rem; }
-.brand-logo { display: block; width: 10rem; max-width: 100%; height: auto; }
+.brand-logo { display: block; max-width: 100%; height: auto; }
+.brand-link { display: block; width: 10rem; max-width: 100%; border-radius: .15rem; }
+.brand-link .brand-logo { width: 100%; }
 .brand strong { font-size: 1.16rem; font-weight: 680; letter-spacing: -.035em; }
 .identity small { display: block; margin-top: .15rem; font-size: .78rem; color: var(--muted); }
 .signin-page {
@@ -72,6 +74,7 @@
 .signin-content { display: grid; align-items: center; padding: clamp(1.5rem, 5vw, 5rem); background: var(--warm-white); }
 .signin-panel { width: min(100%, 26rem); margin-inline: auto; }
 .signin-panel h2 { font-size: clamp(1.55rem, 3vw, 2.15rem); letter-spacing: -.04em; margin-bottom: 1.5rem; }
+.signin-panel .session-notice { margin-bottom: 1rem; background: var(--accent-light); color: var(--ink); }
 .panel {
   min-width: 0;
   border: 1px solid var(--line);
@@ -161,6 +164,14 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .sidebar-account { display: grid; gap: .85rem; border-top: 1px solid var(--line); padding-top: .9rem; }
 .identity { gap: .55rem; min-width: 0; overflow-wrap: anywhere; }
 .identity strong { font-size: .88rem; }
+.identity-link { color: var(--ink); text-decoration: none; border-radius: .4rem; padding: .35rem; min-height: 2.75rem; }
+.identity-link:hover, .identity-link[aria-current="page"] { background: var(--accent-light); }
+.identity-link:hover strong { text-decoration: underline; }
+.profile-scope { display: grid; gap: .75rem; overflow-wrap: anywhere; }
+.profile-scope .back-link { margin-bottom: .35rem; }
+.profile-permissions { border-top: 1px solid var(--line); padding-top: .65rem; }
+.profile-permissions h3 { font-size: 1rem; margin-bottom: .35rem; }
+.profile-permissions ul { list-style: disc; padding-inline-start: 1.25rem; }
 .avatar {
   display: grid;
   place-items: center;
@@ -240,7 +251,7 @@ dt { color: var(--muted); font-size: .83rem; margin-bottom: .2rem; }
   .sidebar { position: static; height: auto; overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); padding: 1rem 1.25rem .8rem; gap: .7rem; }
   .sidebar .brand { display: flex; align-items: center; gap: .6rem; margin: 0; }
   .sidebar .brand strong { border-left: 1px solid var(--line); padding-left: .6rem; font-size: .94rem; }
-  .sidebar .brand-logo { width: min(9rem, 50%); }
+  .sidebar .brand-link { width: min(9rem, 50%); flex: none; }
   .sidebar nav { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); }
   .sidebar-account { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-top: .7rem; }
   .sidebar-account .message { grid-column: 1 / -1; }

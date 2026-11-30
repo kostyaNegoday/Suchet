@@ -1,0 +1,5 @@
+branch_code;month;visitors;shipments;cargo_kg;heated_area;gas_kwh_per_m3;gas_source
+DEMO-EN-05;2026-10;;4700;5000;455;;
+DEMO-EN-06;2026-10;;5400;12500;494;;
+DEMO-EN-07;2026-10;;5900;8000;533;;
+DEMO-EN-08;2026-10;;6200;4800;572;;

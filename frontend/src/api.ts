@@ -84,12 +84,17 @@ export class ApiError extends Error {
   }
 }
 
+export const sessionExpiredEvent = 'suchet:session-expired'
+
 export async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch('/api/v1' + path, {
     ...options,
     cache: 'no-store',
   })
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith('/auth/')) {
+      window.dispatchEvent(new Event(sessionExpiredEvent))
+    }
     const problem = response.headers.get('Content-Type')?.includes('json')
       ? await response.json() as { detail?: string }
       : null

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Branch } from './api'
 import { activityHeader, analyticsApi } from './analyticsApi'
@@ -49,6 +49,14 @@ export function AnalyticsWorkspace({ branches }: { branches: Branch[] }) {
 
   const active = loaded?.key === filters && loaded.revision === revision ? loaded : undefined
   const report = active?.data
+  const focusPriorities = useRef(prioritiesOpen)
+  useEffect(() => {
+    if (!report || !focusPriorities.current) return
+    const panel = document.getElementById('analytics-priorities')
+    panel?.focus({ preventScroll: true })
+    panel?.scrollIntoView({ block: 'start' })
+    focusPriorities.current = false
+  }, [report])
   const current = report?.trend.at(-1)
   const regions = Array.from(new Map(branches.map(branch => [branch.regionCode, branch.regionName])))
   const types = Array.from(new Map(branches.map(branch => [branch.typeCode, branch.typeName])))
@@ -89,6 +97,12 @@ export function AnalyticsWorkspace({ branches }: { branches: Branch[] }) {
     {active?.error && <div className="panel inset analytics-error"><p role="alert">{active.error}</p>
       <button className="button quiet" type="button" onClick={() => setRevision(value => value + 1)}>Повторить</button></div>}
     {current && report && <>
+      <div className="analytics-export" aria-label="Выгрузка отчёта" role="group">
+        <span>Скачать отчёт</span>
+        <a className="button quiet" download href={analyticsApi.exportHref(filters, 'xlsx')}>Excel (.xlsx)</a>
+        <a className="button quiet" download href={analyticsApi.exportHref(filters, 'csv')}>CSV</a>
+        <a className="back-link" href="/integration-openapi.yaml" download>Описание API</a>
+      </div>
       <nav className="analytics-shortcuts" aria-label="Разделы аналитики">
         <button className="button quiet" type="button" onClick={() => jump('analytics-trend')}>Динамика</button>
         <button className="button quiet" type="button" onClick={() => jump('analytics-matrix')}>Матрица</button>

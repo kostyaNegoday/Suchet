@@ -99,3 +99,9 @@
 .priority-results dd { margin-top: .2rem; }
 .priority-links { display: flex; gap: .5rem 1rem; flex-wrap: wrap; margin-top: .65rem; }
 .priority-links .back-link { margin-bottom: 0; }
+
+.analytics-export { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.analytics-export > span { font-size: .92rem; font-weight: 650; margin-inline-end: .25rem; }
+.analytics-export .button { display: inline-flex; align-items: center; background: var(--white); text-decoration: none; }
+.analytics-export .button:hover { background: var(--accent-light); }
+.analytics-export .back-link { margin: .25rem; }

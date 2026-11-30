@@ -16,6 +16,14 @@ services:
       - max_parallel_workers_per_gather=0
     healthcheck:
       interval: 10s
+  redis:
+    mem_limit: 64m
+    cpus: 0.05
+  db-migrate:
+    mem_limit: 192m
+    cpus: 0.35
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms24m -Xmx72m -XX:+UseSerialGC -XX:ActiveProcessorCount=1
   backend:
     mem_limit: 384m
     cpus: 0.55

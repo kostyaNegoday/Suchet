@@ -42,14 +42,18 @@ class AccountBootstrap implements ApplicationRunner {
                 seedDemo();
             }
         }
-        if (adminPassword.isBlank() && !demoEnabled) {
+        if (adminPassword.isBlank()) {
+            if (demoEnabled) {
+                insertUser(AccessService.ROOT_ADMIN, "Администратор Энергоучёта", demoPassword, Role.ADMIN, null);
+            }
             return;
         }
-        String password = adminPassword.isBlank() ? demoPassword : adminPassword;
-        if (!adminPassword.isBlank()) {
-            validatePassword(adminPassword, "SUCHET_ADMIN_PASSWORD", 12);
+
+        validatePassword(adminPassword, "SUCHET_ADMIN_PASSWORD", demoEnabled ? 12 : 16);
+        if (!demoEnabled && !demoPassword.isBlank() && adminPassword.equals(demoPassword)) {
+            throw new IllegalArgumentException("SUCHET_ADMIN_PASSWORD must be separate from SUCHET_DEMO_PASSWORD");
         }
-        insertUser(AccessService.ROOT_ADMIN, "Администратор Энергоучёта", password, Role.ADMIN, null);
+        synchronizeRootAdmin(adminPassword);
     }
 
     private void seedDemo() {
@@ -103,6 +107,16 @@ class AccountBootstrap implements ApplicationRunner {
                 .param("role", role.name())
                 .param("region", region, java.sql.Types.VARCHAR)
                 .update() == 1;
+    }
+
+    private void synchronizeRootAdmin(String password) {
+        if (insertUser(AccessService.ROOT_ADMIN, "Администратор Энергоучёта", password, Role.ADMIN, null)) return;
+        String storedHash = database.sql("SELECT password_hash FROM app_user WHERE username = ?")
+                .param(AccessService.ROOT_ADMIN).query(String.class).single();
+        if (!passwordEncoder.matches(password, storedHash)) {
+            database.sql("UPDATE app_user SET password_hash = ? WHERE username = ?")
+                    .params(passwordEncoder.encode(password), AccessService.ROOT_ADMIN).update();
+        }
     }
 
     private void insertAssignment(String username, String branch) {

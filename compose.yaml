@@ -1,8 +1,16 @@
 name: suchet
 
+x-backend-image: &backend-image
+  image: ${COMPOSE_PROJECT_NAME:-suchet}-backend
+  build: ./backend
+
 services:
   db:
-    image: postgres:17-alpine
+    build:
+      context: ./docker
+      dockerfile: alpine-runtime.Dockerfile
+      args:
+        BASE_IMAGE: postgres:17-alpine
     environment:
       POSTGRES_DB: suchet
       POSTGRES_USER: suchet
@@ -10,18 +18,48 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U suchet -d suchet"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "suchet", "-d", "suchet"]
       interval: 3s
       timeout: 3s
       retries: 15
 
+  db-migrate:
+    <<: *backend-image
+    command: ["--migrate-database"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Укажите POSTGRES_PASSWORD в .env}
+      POSTGRES_MIGRATION_PASSWORD: ${POSTGRES_MIGRATION_PASSWORD:?Укажите POSTGRES_MIGRATION_PASSWORD в .env}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Укажите POSTGRES_APP_PASSWORD в .env}
+      SUCHET_DEMO_ENABLED: ${SUCHET_DEMO_ENABLED:-false}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  redis:
+    build:
+      context: ./docker
+      dockerfile: alpine-runtime.Dockerfile
+      args:
+        BASE_IMAGE: redis:7.2-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--save", "", "--maxmemory", "32mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-sessions:/data
+    networks: [sessions]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
   backend:
-    build: ./backend
+    <<: *backend-image
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/suchet
-      SPRING_DATASOURCE_USERNAME: suchet
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Укажите POSTGRES_PASSWORD в .env}
-      SUCHET_DEMO_ENABLED: ${SUCHET_DEMO_ENABLED:-true}
+      SPRING_DATASOURCE_USERNAME: suchet_app
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_APP_PASSWORD:?Укажите POSTGRES_APP_PASSWORD в .env}
+      SPRING_FLYWAY_ENABLED: "false"
+      SPRING_DATA_REDIS_HOST: redis
+      SUCHET_DEMO_ENABLED: ${SUCHET_DEMO_ENABLED:-false}
       SUCHET_DEMO_PASSWORD: ${SUCHET_DEMO_PASSWORD:-}
       SUCHET_ADMIN_PASSWORD: ${SUCHET_ADMIN_PASSWORD:-}
       SERVER_SERVLET_SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
@@ -30,8 +68,11 @@ services:
       SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 6MB
     volumes:
       - uploads:/app/uploads
+    networks: [default, sessions]
     depends_on:
-      db:
+      db-migrate:
+        condition: service_completed_successfully
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health/readiness"]
@@ -42,6 +83,8 @@ services:
 
   web:
     build: ./frontend
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "80"
     ports:
       - "127.0.0.1:${SUCHET_PORT:-8088}:80"
     depends_on:
@@ -56,3 +99,8 @@ services:
 volumes:
   uploads:
   postgres-data:
+  redis-sessions:
+
+networks:
+  sessions:
+    internal: true

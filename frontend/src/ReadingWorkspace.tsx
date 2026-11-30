@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { dateLabel, feedback, numberLabel, today } from './resourceFormat'
+import { branchPath } from './api'
 import { locationQuery } from './monitoringApi'
 import { resourceApi, resources, units } from './resourceApi'
 import type { Meter, Quote, Reading } from './resourceApi'
@@ -55,7 +56,9 @@ function MeterLedger({ code, meter, canReport, canCorrect }: {
     return () => { active = false }
   }, [code, meter.id, revision])
 
-  const sourceReading = locationQuery().get('reading')
+  const query = locationQuery()
+  const sourceReading = query.get('reading')
+  const journalOnly = query.get('view') === 'journal'
   useEffect(() => {
     if (sourceReading && rows?.some((row) => String(row.id) === sourceReading)) {
       const target = document.getElementById('reading-' + sourceReading)
@@ -67,7 +70,10 @@ function MeterLedger({ code, meter, canReport, canCorrect }: {
   if (error) return <p className="message error" role="alert">{error}</p>
   if (!rows) return <p role="status">Загружаем журнал…</p>
   return <>
-    {canReport && <ReadingEditor key={revision} code={code} meter={meter} rows={rows} onSave={refresh} />}
+    {canReport && journalOnly && <a className="back-link" href={'#' + branchPath(code) + '/readings?' + new URLSearchParams({ meter: String(meter.id) })}>
+      Внести новое показание
+    </a>}
+    {canReport && !journalOnly && <ReadingEditor key={revision} code={code} meter={meter} rows={rows} onSave={refresh} />}
     {saved && <p className="message success" role="status">Показание сохранено.</p>}
     <section className="panel">
       <div className="panel-heading"><h2>Журнал показаний</h2></div>

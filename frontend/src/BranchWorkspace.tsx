@@ -23,12 +23,11 @@ function branchLink(code: string, section?: BranchSection) {
 
 export function BranchWorkspace({ profile }: { profile: Profile }) {
   const [current, setCurrent] = useState(route)
-  const [creating, setCreating] = useState(false)
   const [catalog, setCatalog] = useState<BranchCatalog | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    const update = () => { setCurrent(route()); setCreating(false) }
+    const update = () => setCurrent(route())
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
@@ -45,15 +44,16 @@ export function BranchWorkspace({ profile }: { profile: Profile }) {
   if (current.code) {
     return <BranchCard key={current.code} code={current.code} section={current.section} query={current.query} catalog={catalog} profile={profile} />
   }
-  if (creating) {
+  const canCreate = profile.role === 'ADMIN'
+  if (canCreate && new URLSearchParams(current.query).get('new') === '1') {
     return <>
       <header className="page-heading"><h1>Новое отделение</h1></header>
       <BranchEditor catalog={catalog} administrator
-        onCancel={() => setCreating(false)}
+        onCancel={() => { window.location.hash = '#/branches' }}
         onSave={(saved) => { window.location.hash = branchLink(saved.code) }} />
     </>
   }
-  return <BranchRegister catalog={catalog} canCreate={profile.role === 'ADMIN'} onCreate={() => setCreating(true)} />
+  return <BranchRegister catalog={catalog} canCreate={canCreate} onCreate={() => { window.location.hash = '#/branches?new=1' }} />
 }
 
 function BranchRegister({ catalog, canCreate, onCreate }: {
@@ -135,12 +135,12 @@ function BranchCard({ code, section, query, catalog, profile }: {
 }) {
   const [branch, setBranch] = useState<Branch | null>(null)
   const [error, setError] = useState('')
-  const [editing, setEditing] = useState(false)
   const [revision, setRevision] = useState(0)
   const [photoError, setPhotoError] = useState('')
   const [uploading, setUploading] = useState(false)
   const isAdmin = profile.role === 'ADMIN'
   const canEdit = isAdmin || profile.permissions.includes('EDIT_BRANCH')
+  const editing = !section && canEdit && new URLSearchParams(query).get('edit') === '1'
 
   useEffect(() => {
     let active = true
@@ -171,7 +171,7 @@ function BranchCard({ code, section, query, catalog, profile }: {
       <header className="page-heading registry-heading">
         <div><span className="branch-code">{branch.code}</span><h1>{branch.name}</h1><p>{branch.address}</p></div>
         {!section && canEdit && !editing && <button type="button" className="button quiet"
-          onClick={() => setEditing(true)}>Редактировать</button>}
+          onClick={() => { window.location.hash = branchLink(code) + '?edit=1' }}>Редактировать</button>}
       </header>
       <nav className="branch-tabs" aria-label="Разделы отделения">
         <a href={branchLink(code)} aria-current={!section ? 'page' : undefined}>Карточка</a>
@@ -180,10 +180,9 @@ function BranchCard({ code, section, query, catalog, profile }: {
       </nav>
       {section ? <BranchSections key={section + (query ?? '')} code={code} section={section} profile={profile} /> :
         editing ? <BranchEditor branch={branch} catalog={catalog} administrator={isAdmin}
-          onCancel={() => setEditing(false)} onSave={(saved) => {
-            if (saved.code !== code) window.location.hash = branchLink(saved.code)
-            else setBranch(saved)
-            setEditing(false)
+          onCancel={() => { window.location.hash = branchLink(code) }} onSave={(saved) => {
+            if (saved.code === code) setBranch(saved)
+            window.location.hash = branchLink(saved.code)
           }} /> :
           <div className="branch-card-grid">
             <section className="panel">

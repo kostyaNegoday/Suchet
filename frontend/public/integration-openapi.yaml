@@ -1,0 +1,373 @@
+openapi: 3.0.3
+info:
+  title: Энергоучёт — API интеграции
+  version: '1.0'
+  description: >
+    Версионированные маршруты для обмена с системами учёта. Перед запросами
+    войдите и сохраняйте cookie SUCHET_SESSION. API применяет роль пользователя
+    и его область доступа. Аналитика, выгрузки и импорт доступны администратору
+    и региональному менеджеру.
+servers:
+  - url: /api/v1
+security:
+  - session: []
+paths:
+  /auth/csrf:
+    get:
+      summary: Получить токен CSRF
+      security: []
+      responses:
+        '200':
+          description: Передайте token в заголовке с именем headerName. Сохраните cookie.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [headerName, token]
+                properties:
+                  headerName: { type: string, example: X-CSRF-TOKEN }
+                  token: { type: string }
+  /auth/login:
+    post:
+      summary: Войти
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/csrf'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password }
+      responses:
+        '204': { description: Вход выполнен. Сохраните cookie из ответа. }
+        '401': { description: Неверный логин или пароль. }
+        '403': { description: Требуется токен CSRF. }
+  /auth/me:
+    get:
+      summary: Получить роль и разрешения текущей учётной записи
+      responses:
+        '200':
+          description: Профиль пользователя.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  username: { type: string }
+                  displayName: { type: string }
+                  role: { type: string, enum: [STAFF, BRANCH_MANAGER, MAINTENANCE, REGIONAL_MANAGER, ADMIN] }
+                  roleLabel: { type: string }
+                  permissions: { type: array, items: { type: string } }
+        '401':
+          $ref: '#/components/responses/unauthorized'
+  /auth/logout:
+    post:
+      summary: Завершить сессию
+      parameters:
+        - $ref: '#/components/parameters/csrf'
+      responses:
+        '204': { description: Выход выполнен. }
+        '403': { description: Требуется токен CSRF. }
+  /branches:
+    get:
+      summary: Получить доступные отделения
+      parameters:
+        - $ref: '#/components/parameters/region'
+        - $ref: '#/components/parameters/type'
+        - name: query
+          in: query
+          schema: { type: string }
+          description: Фрагмент почтового индекса или адреса.
+      responses:
+        '200':
+          description: Карточки доступных объектов.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Branch'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+  /branches/{branch}/resources:
+    get:
+      summary: Получить счётчики и историю тарифов отделения
+      parameters:
+        - $ref: '#/components/parameters/branchPath'
+      responses:
+        '200':
+          description: Приборы и тарифы.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meters:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer, format: int64 }
+                        resource: { type: string, enum: [ELECTRICITY, HEAT, WATER, GAS] }
+                        unit: { type: string, enum: [KWH, GCAL, M3] }
+                        serialNumber: { type: string }
+                        installedOn: { type: string, format: date }
+                        retiredOn: { type: string, format: date, nullable: true }
+                  tariffs: { type: array, items: { type: object } }
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '404':
+          $ref: '#/components/responses/notFound'
+  /branches/{branch}/meters/{meter}/readings:
+    get:
+      summary: Получить журнал показаний счётчика
+      parameters:
+        - $ref: '#/components/parameters/branchPath'
+        - name: meter
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Накопительные показания, расчёт между замерами и история исправлений.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: integer, format: int64 }
+                    readingOn: { type: string, format: date }
+                    value: { type: string, example: '123.45' }
+                    author: { type: string }
+                    calculation: { type: object }
+                    corrections: { type: array, items: { type: object } }
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '404':
+          $ref: '#/components/responses/notFound'
+  /analytics:
+    get:
+      summary: Получить помесячный отчёт и показатели отделений
+      parameters:
+        - $ref: '#/components/parameters/month'
+        - $ref: '#/components/parameters/region'
+        - $ref: '#/components/parameters/type'
+        - $ref: '#/components/parameters/branchFilter'
+      responses:
+        '200':
+          description: Последние 12 месяцев до выбранного включительно и объекты за выбранный месяц.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [month, trend, branches]
+                properties:
+                  month: { type: string, example: '2026-10' }
+                  trend:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Energy'
+                        - type: object
+                          properties:
+                            month: { type: string }
+                            complete: { type: integer }
+                            total: { type: integer }
+                  branches:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Energy'
+                        - type: object
+                          properties:
+                            site: { $ref: '#/components/schemas/Branch' }
+                            area: { type: number, nullable: true }
+                            visitors: { type: number, nullable: true }
+                            shipments: { type: number, nullable: true }
+                            cargoKg: { type: number, nullable: true }
+                            reason: { type: string, nullable: true }
+        '400':
+          $ref: '#/components/responses/badRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+  /analytics/priorities:
+    get:
+      summary: Получить приоритеты работ по сумме перерасхода
+      parameters:
+        - $ref: '#/components/parameters/month'
+        - $ref: '#/components/parameters/region'
+        - $ref: '#/components/parameters/type'
+        - $ref: '#/components/parameters/branchFilter'
+      responses:
+        '200':
+          description: Отсортированные сигналы, оценки в рублях и идентификаторы связанных задач.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    site: { $ref: '#/components/schemas/Branch' }
+                    resource: { type: string }
+                    unit: { type: string }
+                    deviationRubles: { type: number, nullable: true }
+                    expectedRubles: { type: number, nullable: true }
+                    expectedReduction: { type: number }
+                    demo: { type: boolean }
+                    workId: { type: integer, format: int64, nullable: true }
+                    completed: { type: boolean }
+        '400':
+          $ref: '#/components/responses/badRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+  /analytics/export:
+    get:
+      summary: Скачать аналитический отчёт в CSV или Excel
+      parameters:
+        - name: format
+          in: query
+          required: true
+          schema: { type: string, enum: [csv, xlsx] }
+        - $ref: '#/components/parameters/month'
+        - $ref: '#/components/parameters/region'
+        - $ref: '#/components/parameters/type'
+        - $ref: '#/components/parameters/branchFilter'
+      responses:
+        '200':
+          description: Файл energy-ГГГГ-ММ. В CSV строки month и branch разделяет поле row_type.
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '400':
+          $ref: '#/components/responses/badRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+  /analytics/activity:
+    post:
+      summary: Загрузить месячные данные о работе отделений
+      parameters:
+        - $ref: '#/components/parameters/csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [csv]
+              properties:
+                csv:
+                  type: string
+                  maxLength: 180000
+                  example: |
+                    branch_code;month;visitors;shipments;cargo_kg;heated_area;gas_kwh_per_m3;gas_source
+                    DEMO-EN-01;2026-10;1511;492;;113;;
+      responses:
+        '200':
+          description: Число обработанных строк.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [imported]
+                properties:
+                  imported: { type: integer }
+        '400':
+          $ref: '#/components/responses/badRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: SUCHET_SESSION
+  parameters:
+    csrf:
+      name: X-CSRF-TOKEN
+      in: header
+      required: true
+      schema: { type: string }
+      description: Токен текущей сессии из /auth/csrf. После входа запросите новый токен.
+    month:
+      name: month
+      in: query
+      schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$', example: '2026-10' }
+      description: Месяц отчёта. По умолчанию берётся предыдущий месяц.
+    region:
+      name: region
+      in: query
+      schema: { type: string, example: SAM }
+    type:
+      name: type
+      in: query
+      schema: { type: string, example: OFFICE }
+    branchFilter:
+      name: branch
+      in: query
+      schema: { type: string, example: DEMO-EN-01 }
+      description: Код одного отделения. Без фильтра используются все доступные объекты.
+    branchPath:
+      name: branch
+      in: path
+      required: true
+      schema: { type: string, example: DEMO-EN-01 }
+  responses:
+    badRequest:
+      description: Некорректные параметры или содержимое файла.
+    unauthorized:
+      description: Требуется вход.
+    forbidden:
+      description: Роль не даёт нужного доступа или отсутствует токен CSRF для записи.
+    notFound:
+      description: Объект не найден или находится вне доступной области.
+  schemas:
+    Branch:
+      type: object
+      properties:
+        code: { type: string }
+        name: { type: string }
+        address: { type: string }
+        regionCode: { type: string }
+        regionName: { type: string }
+        typeCode: { type: string }
+        area: { type: number, nullable: true }
+    Energy:
+      type: object
+      properties:
+        energyKwh: { type: number, nullable: true }
+        electricityKwh: { type: number, nullable: true }
+        heatKwh: { type: number, nullable: true }
+        gasM3: { type: number, nullable: true }
+        gasKwh: { type: number, nullable: true }
+        perArea: { type: number, nullable: true }
+        perVisitor: { type: number, nullable: true }
+        perShipment: { type: number, nullable: true }
+        perKg: { type: number, nullable: true }
+        demo: { type: boolean }

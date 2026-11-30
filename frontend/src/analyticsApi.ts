@@ -28,5 +28,7 @@ export const analyticsApi = {
   report: (filters: EnergyFilters, signal: AbortSignal) => request<EnergyReport>('/analytics?' + query(filters), { signal }),
   priorities: (filters: EnergyFilters, signal: AbortSignal) =>
     request<WorkPriority[]>('/analytics/priorities?' + query(filters), { signal }),
+  exportHref: (filters: EnergyFilters, format: 'csv' | 'xlsx') => '/api/v1/analytics/export?' +
+    new URLSearchParams([...query(filters), ['format', format]]),
   importActivity: (csv: string) => change<{ imported: number }>('/analytics/activity', 'POST', { csv }),
 }
